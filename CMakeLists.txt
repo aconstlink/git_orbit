@@ -1,0 +1,90 @@
+cmake_minimum_required( VERSION 3.20 )
+project( git_orbit VERSION 0.1.0 LANGUAGES C CXX )
+
+set( CMAKE_CXX_STANDARD 20 )
+set( CMAKE_CXX_STANDARD_REQUIRED ON )
+set( CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" )
+set( CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" )
+
+option( GIT_ORBIT_BUILD_APP "Build the Motor desktop application" ON )
+include( CTest )
+
+if( NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/motor/externals/ocornut/imgui/imgui.h" )
+    message( FATAL_ERROR "Initialize Motor with git submodule update --init --recursive" )
+endif()
+
+add_subdirectory( motor EXCLUDE_FROM_ALL )
+add_subdirectory( lib/orbit/core )
+
+if( GIT_ORBIT_BUILD_APP )
+    add_executable( git_orbit
+        src/main.cpp
+        src/workspace.cpp src/workspace.hpp
+        src/changes_panel.cpp src/changes_panel.hpp
+        src/push_panel.cpp src/push_panel.hpp
+        src/github_panel.cpp src/github_panel.hpp
+        src/github_http.hpp
+        src/console_panel.cpp src/console_panel.hpp
+    )
+    target_include_directories( git_orbit PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+    target_link_libraries( git_orbit
+        PRIVATE orbit::core
+        PRIVATE motor::platform motor::application motor::tool
+    )
+
+    if( WIN32 )
+        target_sources( git_orbit PRIVATE src/github_http_win32.cpp )
+        target_link_libraries( git_orbit PRIVATE winhttp )
+    else()
+        find_package( CURL 7.61 REQUIRED )
+        target_sources( git_orbit PRIVATE src/github_http_curl.cpp )
+        target_link_libraries( git_orbit PRIVATE CURL::libcurl )
+    endif()
+
+    set_target_properties( git_orbit PROPERTIES
+        OUTPUT_NAME gitOrbit
+        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+    )
+    if( MSVC )
+        target_compile_options( git_orbit PRIVATE /utf-8 )
+        target_link_options( git_orbit PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup )
+    endif()
+    set_property( DIRECTORY PROPERTY VS_STARTUP_PROJECT git_orbit )
+endif()
+
+if( BUILD_TESTING )
+    add_executable( orbit_tests tests/repositories_test.cpp )
+    target_link_libraries( orbit_tests PRIVATE orbit::core )
+    add_test( NAME repository_scan COMMAND orbit_tests )
+
+    add_executable( orbit_status_tests tests/git_status_test.cpp )
+    target_link_libraries( orbit_status_tests PRIVATE orbit::core )
+    add_test( NAME git_status COMMAND orbit_status_tests )
+
+    add_executable( orbit_push_tests tests/git_push_test.cpp )
+    target_link_libraries( orbit_push_tests PRIVATE orbit::core )
+    add_test( NAME git_push COMMAND orbit_push_tests )
+
+    add_executable( orbit_github_tests tests/github_test.cpp )
+    target_link_libraries( orbit_github_tests PRIVATE orbit::core )
+    add_test( NAME github_catalog COMMAND orbit_github_tests )
+
+    add_executable( orbit_remote_tests tests/github_remotes_test.cpp )
+    target_link_libraries( orbit_remote_tests PRIVATE orbit::core )
+    add_test( NAME github_remotes COMMAND orbit_remote_tests )
+
+    add_executable( orbit_stage_tests tests/git_stage_test.cpp )
+    target_link_libraries( orbit_stage_tests PRIVATE orbit::core )
+    add_test( NAME git_stage COMMAND orbit_stage_tests )
+
+    add_executable( orbit_console_tests tests/console_test.cpp )
+    target_link_libraries( orbit_console_tests PRIVATE orbit::core )
+    add_test( NAME console_commands COMMAND orbit_console_tests )
+
+    add_executable( orbit_terminal_tests tests/terminal_test.cpp )
+    target_link_libraries( orbit_terminal_tests PRIVATE orbit::core )
+    add_test( NAME git_terminal COMMAND orbit_terminal_tests )
+
+    set_tests_properties( git_status git_push github_catalog github_remotes
+        git_stage console_commands git_terminal PROPERTIES TIMEOUT 90 )
+endif()

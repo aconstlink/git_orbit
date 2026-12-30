@@ -1,0 +1,91 @@
+#pragma once
+
+#include <orbit/core/changes.hpp>
+
+#include <motor/std/map>
+
+#include <array>
+#include <future>
+#include <memory>
+#include <string_view>
+
+namespace orbit
+{
+using namespace motor::core::types;
+
+class changes_panel
+{
+  public:
+
+    void_t select( orbit::core::path_in_t root );
+    void_t update( orbit::core::status_rref_t status );
+    bool_t loaded() const noexcept
+    {
+        return bool_t( status_ );
+    }
+    bool_t busy() const noexcept
+    {
+        return pending_.valid();
+    }
+
+    // Return true after a write so the workspace can reload status.
+    bool_t draw();
+
+  private:
+
+    enum class action
+    {
+        stage,
+        stage_selection,
+        unstage,
+        unstage_selection,
+        commit
+    };
+
+    struct selection
+    {
+        motor::map< motor::string_t, orbit::core::change_kind > marked;
+        std::size_t anchor = std::string_view::npos;
+    };
+
+    struct patch
+    {
+        motor::string_t text;
+        motor::vector< std::size_t > lines;
+        bool_t failed = false;
+    };
+
+    void_t start(
+        action const operation, orbit::core::change_kind const kind, motor::string_in_t path = {} );
+    bool_t finish();
+    void_t invalidate_diff();
+    void_t read_selection();
+    void_t toggle_or_extend( bool_t const staged, std::size_t const row, bool_t const range );
+    void_t draw_group( bool_t const staged );
+    void_t draw_selection();
+    void_t draw_files();
+    void_t draw_rows( float_t const height );
+    void_t draw_editor();
+    void_t draw_diff();
+
+    orbit::core::path_t root_;
+    std::shared_ptr< orbit::core::status_t const > status_;
+    motor::map< orbit::core::path_t, std::array< char_t, 8192 > > drafts_;
+
+    action operation_ = action::stage;
+    std::future< orbit::core::git_result_t > pending_;
+    motor::string_t notice_;
+    bool_t failed_ = false;
+
+    selection staged_;
+    selection worktree_;
+    bool_t show_diff_ = true;
+    bool_t reset_scroll_ = true;
+    orbit::core::change_kind selected_kind_ = orbit::core::change_kind::staged;
+    motor::string_t selected_path_;
+    patch preview_;
+    std::stop_source cancel_preview_;
+    std::future< patch > reading_;
+};
+motor_typedef( changes_panel );
+} // namespace orbit
