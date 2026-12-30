@@ -1,5 +1,7 @@
 #pragma once
 
+#include <theme.hpp>
+
 #include <orbit/core/github.hpp>
 #include <orbit/core/github_remotes.hpp>
 
@@ -20,16 +22,16 @@ class github_panel
     void_t clear_input();
     void_t invalidate_local();
     void_t poll();
-    orbit::core::path_t draw( orbit::core::scan_result_in_t scan );
+    orbit::core::path_t draw( orbit::theme_in_t theme, orbit::core::scan_result_in_t scan );
 
   private:
 
     void_t sign_out();
     void_t load();
     void_t refilter();
-    void_t draw_sign_in();
-    void_t draw_list();
-    orbit::core::path_t draw_details( orbit::core::scan_result_in_t scan );
+    void_t draw_sign_in( orbit::theme_in_t theme );
+    void_t draw_list( orbit::theme_in_t theme );
+    orbit::core::path_t draw_details( orbit::theme_in_t theme, orbit::core::scan_result_in_t scan );
 
     std::array< char_t, 4097 > token_{};
     std::array< char_t, 256 > filter_{};

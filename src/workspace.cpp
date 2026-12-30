@@ -11,9 +11,6 @@ namespace
 {
 using namespace motor::core::types;
 
-constexpr ImVec4 accent{ 0.43f, 0.89f, 0.79f, 1.0f };
-constexpr ImVec4 muted{ 0.60f, 0.67f, 0.77f, 1.0f };
-
 motor::string_t utf8( orbit::core::path_in_t path )
 {
     auto const bytes = path.u8string();
@@ -34,19 +31,76 @@ void_t configure()
     style.ItemSpacing = { 10, 10 };
     style.FrameRounding = 6;
     style.ScrollbarSize = 10;
-    style.Colors[ ImGuiCol_WindowBg ] = { 0.055f, 0.075f, 0.11f, 1 };
-    style.Colors[ ImGuiCol_ChildBg ] = { 0.082f, 0.107f, 0.154f, 1 };
-    style.Colors[ ImGuiCol_FrameBg ] = { 0.12f, 0.16f, 0.22f, 1 };
-    style.Colors[ ImGuiCol_TextDisabled ] = muted;
-    style.Colors[ ImGuiCol_Button ] = { 0.14f, 0.21f, 0.28f, 1 };
-    style.Colors[ ImGuiCol_ButtonHovered ] = { 0.18f, 0.32f, 0.39f, 1 };
-    style.Colors[ ImGuiCol_ButtonActive ] = { 0.15f, 0.39f, 0.40f, 1 };
-    style.Colors[ ImGuiCol_Header ] = { 0.10f, 0.25f, 0.28f, 1 };
-    style.Colors[ ImGuiCol_HeaderHovered ] = { 0.14f, 0.27f, 0.34f, 1 };
-    style.Colors[ ImGuiCol_HeaderActive ] = { 0.13f, 0.32f, 0.36f, 1 };
 }
 
-// A small orbital mark shared by the toolbar and the selected repository.
+// Simple geometry keeps both icons independent of the current font.
+void_t draw_theme_icon( ImVec2 const center, bool_t const sun )
+{
+    auto * draw = ImGui::GetWindowDrawList();
+    auto const color = ImGui::GetColorU32( ImGuiCol_Text );
+    if( sun )
+    {
+        draw->AddCircle( center, 3.5f, color, 16, 1.5f );
+        for( int_t i = 0; i < 8; ++i )
+        {
+            float_t const a = i * 0.78539816f;
+            float_t const x = std::cos( a );
+            float_t const y = std::sin( a );
+            draw->AddLine( { center.x + 5.5f * x, center.y + 5.5f * y },
+                { center.x + 7.5f * x, center.y + 7.5f * y }, color, 1.5f );
+        }
+        return;
+    }
+
+    // Follow the outer arc clockwise and return along the crescent's inner edge.
+    draw->PathArcTo( center, 7.f, 0.35f, 4.36f, 20 );
+    draw->PathArcTo( { center.x + 3.f, center.y - 3.f }, 6.5f, 3.65f, 1.08f, 16 );
+    draw->PathFillConcave( color );
+}
+
+constexpr float_t theme_button_width = 80.f;
+constexpr float_t theme_switch_width = theme_button_width * 2.f + 8.f;
+
+bool_t draw_theme_switch( orbit::theme_in_t theme, bool_t const saved )
+{
+    auto const pos = ImGui::GetCursorScreenPos();
+    float_t const height = ImGui::GetFrameHeight();
+    ImGui::GetWindowDrawList()->AddRectFilled( pos, { pos.x + theme_switch_width, pos.y + height },
+        ImGui::GetColorU32( ImGuiCol_FrameBg ), 9.f );
+    ImGui::BeginGroup();
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 8, 4 } );
+    ImGui::PushStyleVar( ImGuiStyleVar_ButtonTextAlign, { 0.9f, 0.5f } );
+    bool_t changed = false;
+    for( auto const mode : { orbit::theme_mode::light, orbit::theme_mode::dark } )
+    {
+        bool_t const active = mode == theme.mode;
+        bool_t const light = mode == orbit::theme_mode::light;
+        float_t const offset = light ? 3.f : theme_button_width + 5.f;
+        ImGui::SetCursorScreenPos( { pos.x + offset, pos.y + 3.f } );
+        if( active )
+            theme.push_action();
+        else
+            ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
+
+        if( ImGui::Button( light ? "Light" : "Dark", { theme_button_width, height - 6.f } ) &&
+            !active )
+            changed = true;
+        auto const start = ImGui::GetItemRectMin();
+        draw_theme_icon( { start.x + 15.f, pos.y + height * 0.5f }, light );
+        if( active )
+            orbit::theme::pop_action();
+        else
+            ImGui::PopStyleColor();
+    }
+    ImGui::PopStyleVar( 2 );
+    ImGui::EndGroup();
+    if( ImGui::IsItemHovered() )
+        ImGui::SetTooltip(
+            saved ? "Switch theme" : "Theme changed for this session. Could not save preference." );
+    return changed;
+}
+
+// Orbital mark in the application toolbar.
 void_t draw_planet( ImVec2 const center, float_t const r )
 {
     auto * draw = ImGui::GetWindowDrawList();
@@ -82,20 +136,6 @@ void_t draw_planet( ImVec2 const center, float_t const r )
     ring( 0, IM_COL32( 160, 239, 222, 255 ) );
     draw->AddCircleFilled(
         point( 2.42f ), std::max( 2.f, 0.074f * r ), IM_COL32( 255, 209, 127, 255 ) );
-}
-
-void_t detail( char_cptr_t const label, motor::string_in_t value )
-{
-    ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-    ImGui::TextColored( muted, "%s", label );
-    ImGui::TableNextColumn();
-    ImGui::TextWrapped( "%s", value.c_str() );
-    ImGui::TableNextColumn();
-
-    ImGui::PushID( label );
-    if( ImGui::SmallButton( "Copy" ) ) ImGui::SetClipboardText( value.c_str() );
-    ImGui::PopID();
 }
 
 } // namespace
@@ -149,7 +189,7 @@ void_t orbit::workspace::select_repository( orbit::core::repository_in_t repo )
 
 void_t orbit::workspace::draw_list()
 {
-    ImGui::TextColored( muted, "Repositories   %zu", scan_.repositories.size() );
+    ImGui::TextColored( theme_.muted, "Repositories   %zu", scan_.repositories.size() );
     ImGui::SetNextItemWidth( -1 );
     ImGui::InputTextWithHint( "##filter", "Filter repositories", filter_.data(), filter_.size() );
 
@@ -181,12 +221,27 @@ void_t orbit::workspace::draw_list()
             }
 
             auto * draw = ImGui::GetWindowDrawList();
-            draw->AddCircleFilled(
-                { pos.x + 10, pos.y + 16 }, 3.5f, ImGui::GetColorU32( selected ? accent : muted ) );
+            draw->AddCircleFilled( { pos.x + 10, pos.y + 16 }, 3.5f,
+                ImGui::GetColorU32( selected ? theme_.accent : theme_.muted ) );
             draw->AddText(
                 { pos.x + 24, pos.y + 8 }, ImGui::GetColorU32( ImGuiCol_Text ), repo.name.c_str() );
 
-            if( ImGui::IsItemHovered() )
+            if( ImGui::BeginPopupContextItem() )
+            {
+                ImGui::BeginDisabled( changes_.busy() || push_.busy() || console_->busy() );
+                if( ImGui::MenuItem( "Refresh" ) ) select_repository( repo );
+                if( ImGui::MenuItem( "Push preview" ) )
+                {
+                    if( !selected ) select_repository( repo );
+                    push_.open( repo.path );
+                }
+                ImGui::EndDisabled();
+                ImGui::Separator();
+                if( ImGui::MenuItem( "Copy working directory" ) )
+                    ImGui::SetClipboardText( utf8( repo.path ).c_str() );
+                ImGui::EndPopup();
+            }
+            else if( ImGui::IsItemHovered() )
             {
                 ImGui::SetTooltip( "%s\n%s", repo.name.c_str(), repo.branch.c_str() );
             }
@@ -222,33 +277,9 @@ void_t orbit::workspace::draw_details()
         }
     }
 
-    auto const pos = ImGui::GetCursorScreenPos();
-    float_t const width = ImGui::GetContentRegionAvail().x;
-    bool_t const show_planet = width >= 440.f;
-    if( show_planet )
-    {
-        ImVec2 const center{ pos.x + width - 58.f, pos.y + 32.f };
-        auto * draw = ImGui::GetWindowDrawList();
-        for( int_t i = 0; i < 26; ++i )
-        {
-            float_t const x = pos.x + width - 132.f + std::fmod( i * 0.618034f, 1.f ) * 130.f;
-            float_t const y = pos.y + std::fmod( i * i * 0.03183f, 1.f ) * 65.f;
-            draw->AddCircleFilled( { x, y }, 1.f, IM_COL32( 136, 161, 219, 140 ) );
-        }
-        draw_planet( center, 26.f );
-    }
-
-    ImGui::TextColored( accent, "LOCAL REPOSITORY" );
-    ImGui::PushTextWrapPos( ImGui::GetCursorPosX() + width - ( show_planet ? 140.f : 0.f ) );
-    ImGui::PushFont( nullptr, 26 );
-    ImGui::TextUnformatted( repo->name.c_str() );
-    ImGui::PopFont();
-    ImGui::PopTextWrapPos();
-    ImGui::Spacing();
-
     if( push_.active() )
     {
-        if( push_.draw() )
+        if( push_.draw( theme_ ) )
         {
             changes_.select( repo->path );
             loader_->request( repo->path );
@@ -256,32 +287,9 @@ void_t orbit::workspace::draw_details()
         return;
     }
 
-    if( ImGui::BeginTable( "Repository", 3 ) )
-    {
-        ImGui::TableSetupColumn( "Property", ImGuiTableColumnFlags_WidthFixed, 140.f );
-        ImGui::TableSetupColumn( "Value", ImGuiTableColumnFlags_WidthStretch );
-        ImGui::TableSetupColumn( "Action", ImGuiTableColumnFlags_WidthFixed, 64.f );
-        detail( repo->detached ? "Detached HEAD" : "Current branch", repo->branch );
-        detail( "Working directory", utf8( repo->path ) );
-        ImGui::EndTable();
-    }
-    ImGui::Separator();
-
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted( "Changes" );
-    ImGui::SameLine();
-    ImGui::SetCursorPosX(
-        ImGui::GetCursorPosX() + std::max( 0.f, ImGui::GetContentRegionAvail().x - 220.f ) );
-    ImGui::BeginDisabled( changes_.busy() );
-    if( ImGui::Button( "Push preview", { 120, 0 } ) ) push_.open( repo->path );
-    ImGui::SameLine();
-    if( ImGui::Button( "Refresh", { 90, 0 } ) ) select_repository( *repo );
-    ImGui::EndDisabled();
-
-    if( push_.active() ) return;
     if( changes_.loaded() )
     {
-        if( changes_.draw() ) loader_->request( repo->path );
+        if( changes_.draw( theme_ ) ) loader_->request( repo->path );
     }
     else
     {
@@ -318,7 +326,7 @@ void_t orbit::workspace::draw_content()
 {
     if( show_github_ )
     {
-        auto const path = github_->draw( scan_ );
+        auto const path = github_->draw( theme_, scan_ );
         if( !path.empty() )
         {
             auto const & repos = scan_.repositories;
@@ -361,9 +369,11 @@ void_t orbit::workspace::draw()
     if( !configured_ )
     {
         configure();
+        theme_.apply( orbit::load_theme_preference() );
         configured_ = true;
     }
 
+    bool_t switch_theme = false;
     auto const size = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos( { 0, 0 } );
     ImGui::SetNextWindowSize( size );
@@ -376,34 +386,40 @@ void_t orbit::workspace::draw()
         draw_planet( { start.x + 20, start.y + 17 }, 11 );
         ImGui::SetCursorPosX( ImGui::GetCursorPosX() + 48 );
         ImGui::PushFont( nullptr, 23 );
-        ImGui::TextColored( accent, "gitOrbit" );
+        ImGui::TextColored( theme_.accent, "gitOrbit" );
         ImGui::PopFont();
         ImGui::BeginDisabled( changes_.busy() || push_.busy() );
         if( size.x >= 400 ) ImGui::SameLine( 172 );
         auto const view_button = [ this ]( char_cptr_t const label, bool_t const github )
         {
             bool_t const selected = show_github_ == github;
-            if( selected )
-                ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.09f, 0.40f, 0.35f, 1.f ) );
+            if( selected ) theme_.push_action();
             if( ImGui::Button( label, { 85, 0 } ) && !selected )
             {
                 github_->clear_input();
                 show_github_ = github;
             }
-            if( selected ) ImGui::PopStyleColor();
+            if( selected ) orbit::theme::pop_action();
         };
         view_button( "Local", false );
         ImGui::SameLine();
         view_button( "GitHub", true );
-        if( size.x >= 735 ) ImGui::SameLine( 380 );
-        ImGui::SetNextItemWidth( std::max( 50.f, ImGui::GetContentRegionAvail().x - 100.f ) );
+        if( size.x >= 840 ) ImGui::SameLine( 380 );
+        float_t const width = ImGui::GetContentRegionAvail().x;
+        float_t const reserved = theme_switch_width + ImGui::GetStyle().ItemSpacing.x;
+        bool_t const inline_switch = width >= reserved + 210.f;
+        ImGui::SetNextItemWidth(
+            std::max( 50.f, width - 100.f - ( inline_switch ? reserved : 0.f ) ) );
         bool_t const enter = ImGui::InputTextWithHint( "##folder", "Repository folder",
             folder_.data(), folder_.size(), ImGuiInputTextFlags_EnterReturnsTrue );
         ImGui::SameLine();
         if( ImGui::Button( "Scan", { 90, 0 } ) || enter ) refresh();
+        ImGui::EndDisabled();
+
+        if( inline_switch ) ImGui::SameLine();
+        switch_theme = draw_theme_switch( theme_, theme_saved_ );
         ImGui::Spacing();
 
-        ImGui::EndDisabled();
         float_t const height =
             ImGui::GetContentRegionAvail().y - console_->height() - ImGui::GetStyle().ItemSpacing.y;
         if( ImGui::BeginChild( "Workspace", { 0, std::max( 70.f, height ) }, ImGuiChildFlags_None,
@@ -417,8 +433,17 @@ void_t orbit::workspace::draw()
         auto const active =
             std::ranges::find( repos, selection_, &orbit::core::repository_t::name );
         auto const * const current = show_github_ || active == repos.end() ? nullptr : &*active;
-        console_->draw( current, !changes_.busy() && !push_.busy() );
+        console_->draw( theme_, current, !changes_.busy() && !push_.busy() );
     }
     ImGui::End();
     ImGui::PopFont();
+
+    // Switch between frames so every panel renders with the same palette.
+    if( switch_theme )
+    {
+        auto const next = theme_.mode == orbit::theme_mode::light ? orbit::theme_mode::dark
+                                                                  : orbit::theme_mode::light;
+        theme_.apply( next );
+        theme_saved_ = orbit::save_theme_preference( next );
+    }
 }

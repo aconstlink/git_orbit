@@ -1,5 +1,7 @@
 #pragma once
 
+#include <theme.hpp>
+
 #include <orbit/core/changes.hpp>
 
 #include <motor/std/map>
@@ -29,16 +31,14 @@ class changes_panel
     }
 
     // Return true after a write so the workspace can reload status.
-    bool_t draw();
+    bool_t draw( orbit::theme_in_t theme );
 
   private:
 
     enum class action
     {
         stage,
-        stage_selection,
         unstage,
-        unstage_selection,
         commit
     };
 
@@ -55,18 +55,17 @@ class changes_panel
         bool_t failed = false;
     };
 
-    void_t start(
-        action const operation, orbit::core::change_kind const kind, motor::string_in_t path = {} );
+    void_t start( action const operation );
     bool_t finish();
     void_t invalidate_diff();
     void_t read_selection();
     void_t toggle_or_extend( bool_t const staged, std::size_t const row, bool_t const range );
-    void_t draw_group( bool_t const staged );
-    void_t draw_selection();
-    void_t draw_files();
-    void_t draw_rows( float_t const height );
-    void_t draw_editor();
-    void_t draw_diff();
+    void_t draw_group( orbit::theme_in_t theme, bool_t const staged );
+    void_t draw_selection( orbit::theme_in_t theme );
+    void_t draw_files( orbit::theme_in_t theme );
+    void_t draw_rows( orbit::theme_in_t theme, float_t const height );
+    void_t draw_editor( orbit::theme_in_t theme );
+    void_t draw_diff( orbit::theme_in_t theme );
 
     orbit::core::path_t root_;
     std::shared_ptr< orbit::core::status_t const > status_;

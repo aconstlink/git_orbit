@@ -4,8 +4,18 @@ I am trying to make a nice git client using ChatGPT and my game engine motor in 
 
 gitOrbit starts in **Local**. Enter the folder that holds your
 repositories and press **Scan** or Enter. Filter by name and select an entry to
-see its current branch or detached HEAD and copy its path. Passing a single
-repository folder shows that repository alone.
+review its changes. Right-click a repository in the list and choose
+**Copy working directory** to copy its full path without switching checkouts.
+Passing a single repository folder shows that repository alone.
+
+## Appearance
+
+Choose **Light** or **Dark** in the top toolbar. Switching keeps the current
+view, file selections, draft and console session. The default is **Dark**.
+gitOrbit remembers your choice in `%LOCALAPPDATA%\gitOrbit\theme.txt` on
+Windows or `$XDG_CONFIG_HOME/gitOrbit/theme.txt` on Linux, falling back to
+`~/.config/gitOrbit/theme.txt`. If saving fails, the new theme still applies
+to the current session.
 
 ## Browse GitHub repositories
 
@@ -27,36 +37,41 @@ Push uses Git's own credential handling independently of this sign-in.
 
 ## Review and commit changes
 
-The **Changes** panel reads the selected checkout in the background. Use
-**Refresh** after editing files or staging in another client. **Scan** also
-rediscovers repositories. Hover over a long path to see its full name.
+The file list loads the selected checkout in the background. After editing
+files or staging in another client, right-click the repository in the local
+list and choose **Refresh**. This selects the checkout and reloads its status.
+**Scan** also rediscovers repositories. Hover over a long path to see its full name.
 
-Select a file row to see its colorized diff. Drag the divider to resize the
-preview or turn off **Show diff** for a wider file list. Narrow windows put
+Select a file row to see its colorized diff. Use **Diff** above the list
+to hide or reopen the preview. The button is highlighted
+when the preview is open. Drag the divider to resize it. Narrow windows put
 the diff below the list. **Copy diff** copies the selected patch.
 
 1. Choose the section you want to inspect. **Staged** compares HEAD with
    the index. **Working tree** contains **Unstaged** changes relative to the
    index and **Untracked** files compared with an empty file. A partially
    staged file appears in both sections with separate diffs and checkboxes.
-2. Use **Stage** to add the current file contents or deletion to the index.
-   **Unstage** removes that file's changes from the index and keeps your
-   working copy intact. Both actions apply to the whole file.
-   Click a file and Shift-click another to check both endpoints and all
-   eligible rows between them in the same section. This works in either
-   direction, including across unstaged and untracked files. Toggle single
-   rows with Ctrl-click or a checkbox. A plain click updates the diff and
-   sets a new starting point without clearing checks.
-   **Select all** applies to its section. **Clear selection** clears both.
-   **Unstage selected** acts on checked staged files and **Stage selected**
-   acts on checked working tree files. Each uses one Git command and leaves
-   unrelated changes intact. Unstaging a rename includes its original path.
-   For a staged file replaced by a directory, select all affected paths together.
-3. Review **Staged**, including anything staged in other clients. Enter a
-   message and select **Commit** to commit the entire index locally. The
-   button requires staged changes, a nonblank message and no unresolved
+2. Check files under **Working tree**. The button beside the commit message
+   changes to **Stage (N)**, where N is the number of checked working tree
+   files. Press it to stage their full contents or deletions in one operation.
+   This works with an empty message and keeps any draft.
+3. To unstage files, check them under **Staged**, open the small arrow beside
+   the button and choose **Unstage selected (N)**. This keeps local edits.
+   Unstaging a rename includes its original path. For a staged file replaced
+   by a directory, select all affected paths together. If both sections have
+   checks, the main button stages the working tree selection and the arrow
+   still acts on the staged selection.
+4. With no working tree files checked, **Commit (N)** shows the total number
+   of staged files. It commits **all staged changes**, including unchecked
+   files and changes staged in other clients. Review **Staged** and enter a
+   message. A commit needs staged changes, a nonblank message and no unresolved
    conflicts. gitOrbit checks the branch, HEAD and staged content again
    before committing. If they changed, review the updated list and retry.
+
+Click a file and Shift-click another to check the range in either direction
+within a section. Ctrl-click or use a checkbox to toggle a single file.
+A plain click updates the diff and sets a new starting point without clearing
+checks. **Select all** applies to its section. **Clear selection** clears both.
 
 Git errors appear in the panel. Each checkout keeps its own message draft
 for the current session, including after a failed commit. A successful commit
@@ -91,8 +106,9 @@ helper and review console output before sharing it.
 
 ## Preview and push a branch
 
-1. Open **Push preview** beside **Refresh**. Check the local branch, its tip,
-   the remote name and destination branch. The list compares local commits
+1. Right-click a repository in the local list and choose **Push preview**.
+   This selects that checkout. Check the local branch, its tip, the remote
+   name and destination branch. The list compares local commits
    with the last known remote-tracking ref. Use **Previous** and **Next** to
    review more than 100 commits.
 2. On a branch without an upstream, choose a configured remote and enter a
@@ -121,8 +137,8 @@ Run these commands in PowerShell from the checkout root.
 ```powershell
 git submodule update --init --recursive
 cmake -S . -B build -A x64
-cmake --build build --config Release --target git_orbit orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_console_tests orbit_terminal_tests --parallel 2
-ctest --test-dir build -C Release --output-on-failure -R "^(repository_scan|git_status|git_push|github_catalog|github_remotes|git_stage|console_commands|git_terminal)$"
+cmake --build build --config Release --target git_orbit orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_console_tests orbit_terminal_tests orbit_theme_tests orbit_color_tests --parallel 2
+ctest --test-dir build -C Release --output-on-failure -R "^(repository_scan|git_status|git_push|github_catalog|github_remotes|git_stage|console_commands|git_terminal|theme_preference|theme_colors)$"
 .\build\bin\Release\gitOrbit.exe ..
 ```
 
@@ -155,7 +171,7 @@ The GitHub tests use sample responses and local Git fixtures without credentials
 
 ```powershell
 cmake -S . -B build-core -A x64 -DGIT_ORBIT_BUILD_APP=OFF
-cmake --build build-core --target orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_console_tests orbit_terminal_tests --config Release
+cmake --build build-core --target orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_console_tests orbit_terminal_tests orbit_theme_tests --config Release
 ctest --test-dir build-core -C Release --output-on-failure
 ```
 
@@ -163,6 +179,8 @@ ctest --test-dir build-core -C Release --output-on-failure
 
 - [main.cpp](src/main.cpp) owns the Motor window and application lifecycle.
 - [workspace.cpp](src/workspace.cpp) renders the ImGui interface.
+- [theme.cpp](src/theme.cpp) defines both palettes, including Git colors and action buttons.
+- [theme_preference.cpp](src/theme_preference.cpp) stores the per-user light or dark setting.
 - [changes_panel.cpp](src/changes_panel.cpp) shows diffs, file actions and the commit editor.
 - [console_panel.cpp](src/console_panel.cpp) draws the prompt, controls and selectable transcript.
 - [push_panel.cpp](src/push_panel.cpp) manages destination selection, review, confirmation and progress.
@@ -186,4 +204,6 @@ ctest --test-dir build-core -C Release --output-on-failure
 - [git_push_test.cpp](tests/git_push_test.cpp) tests first pushes, follow-ups and rejections against local bare remotes.
 - [github_test.cpp](tests/github_test.cpp) tests pagination, filtering, cancellation and API errors.
 - [github_remotes_test.cpp](tests/github_remotes_test.cpp) tests SSH and HTTPS matching across checkouts.
+- [theme_preference_test.cpp](tests/theme_preference_test.cpp) tests local settings in temporary folders.
+- [theme_colors_test.cpp](tests/theme_colors_test.cpp) checks light and dark text contrast with ImGui.
 - [repositories_test.cpp](tests/repositories_test.cpp) tests the scanner with temporary fixtures.

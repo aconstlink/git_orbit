@@ -4,6 +4,7 @@
 #include <console_panel.hpp>
 #include <github_panel.hpp>
 #include <push_panel.hpp>
+#include <theme.hpp>
 
 #include <orbit/core/repositories.hpp>
 #include <orbit/core/status_loader.hpp>
@@ -49,6 +50,8 @@ class workspace
     std::unique_ptr< orbit::core::status_loader_t > loader_ =
         std::make_unique< orbit::core::status_loader_t >();
     std::array< char_t, 128 > filter_{};
+    orbit::theme_t theme_;
+    bool_t theme_saved_ = true;
     bool_t configured_ = false;
     bool_t show_github_ = false;
     std::unique_ptr< orbit::github_panel_t > github_ = std::make_unique< orbit::github_panel_t >();

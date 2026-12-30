@@ -1,5 +1,7 @@
 #pragma once
 
+#include <theme.hpp>
+
 #include <orbit/core/terminal.hpp>
 #include <orbit/core/repositories.hpp>
 
@@ -25,13 +27,15 @@ class console_panel
     }
 
     float_t height() const;
-    void_t draw( orbit::core::repository_t const * const repo, bool_t const allow_submit );
+    void_t draw( orbit::theme_in_t theme, orbit::core::repository_t const * const repo,
+        bool_t const allow_submit );
 
   private:
 
-    void_t draw_header();
-    void_t draw_output();
-    void_t draw_prompt( orbit::core::repository_t const * const repo, bool_t const allow_submit );
+    void_t draw_header( orbit::theme_in_t theme );
+    void_t draw_output( orbit::theme_in_t theme );
+    void_t draw_prompt( orbit::theme_in_t theme, orbit::core::repository_t const * const repo,
+        bool_t const allow_submit );
     static int_t history_callback( ImGuiInputTextCallbackData * const data );
 
     orbit::core::terminal_t terminal_;

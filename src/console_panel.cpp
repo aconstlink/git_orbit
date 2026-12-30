@@ -9,9 +9,6 @@ namespace
 {
 using namespace motor::core::types;
 
-constexpr ImVec4 accent{ 0.43f, 0.89f, 0.79f, 1.f };
-constexpr ImVec4 muted{ 0.60f, 0.67f, 0.77f, 1.f };
-
 float_t panel_height( float_t const preferred )
 {
     return std::clamp( preferred, 152.f, std::max( 152.f, ImGui::GetIO().DisplaySize.y * 0.60f ) );
@@ -55,7 +52,7 @@ int_t orbit::console_panel::history_callback( ImGuiInputTextCallbackData * const
     return 0;
 }
 
-void_t orbit::console_panel::draw_header()
+void_t orbit::console_panel::draw_header( orbit::theme_in_t theme )
 {
     auto const pos = ImGui::GetCursorScreenPos();
     float_t const width = ImGui::GetContentRegionAvail().x;
@@ -65,7 +62,8 @@ void_t orbit::console_panel::draw_header()
     if( highlight ) ImGui::SetMouseCursor( ImGuiMouseCursor_ResizeNS );
     if( dragging ) preferred_height_ = panel_height( height() - ImGui::GetIO().MouseDelta.y );
     ImGui::GetWindowDrawList()->AddLine( { pos.x, pos.y + 2 }, { pos.x + width, pos.y + 2 },
-        ImGui::GetColorU32( highlight ? accent : ImVec4( 0.24f, 0.32f, 0.43f, 1.f ) ) );
+        ImGui::GetColorU32(
+            highlight ? theme.accent : ImGui::GetStyleColorVec4( ImGuiCol_Separator ) ) );
 
     if( ImGui::Button( "Console" ) )
     {
@@ -83,7 +81,7 @@ void_t orbit::console_panel::draw_header()
     {
         auto const tail = last_line( terminal_.text() );
         ImGui::SameLine();
-        ImGui::PushStyleColor( ImGuiCol_Text, muted );
+        ImGui::PushStyleColor( ImGuiCol_Text, theme.muted );
         if( tail.empty() )
             ImGui::TextUnformatted( "Ctrl+L to enter a Git command" );
         else
@@ -105,13 +103,13 @@ void_t orbit::console_panel::draw_header()
     }
 }
 
-void_t orbit::console_panel::draw_output()
+void_t orbit::console_panel::draw_output( orbit::theme_in_t theme )
 {
     // InputTextMultiline requires writable storage even for a selectable read-only view.
     if( output_ != terminal_.text() ) output_ = terminal_.text();
     auto const space = ImGui::GetContentRegionAvail();
     float_t const height = space.y - ImGui::GetFrameHeightWithSpacing();
-    ImGui::PushStyleColor( ImGuiCol_FrameBg, ImVec4( 0.041f, 0.056f, 0.084f, 1.f ) );
+    ImGui::PushStyleColor( ImGuiCol_FrameBg, theme.transcript );
     if( follow_ ) ImGui::SetNextWindowScroll( { -1, 1.0e8f } );
     ImGui::InputTextMultiline( "##transcript", output_.data(), output_.size() + 1,
         { space.x, std::max( 42.f, height ) },
@@ -124,7 +122,7 @@ void_t orbit::console_panel::draw_output()
         follow_ = false;
 }
 
-void_t orbit::console_panel::draw_prompt(
+void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
     orbit::core::repository_t const * const repo, bool_t const allow_submit )
 {
     if( !repo )
@@ -150,7 +148,7 @@ void_t orbit::console_panel::draw_prompt(
     ImGui::Dummy( { width, ImGui::GetFrameHeight() } );
     ImGui::PushClipRect( pos, { pos.x + width, bottom }, true );
     ImGui::GetWindowDrawList()->AddText( { pos.x, pos.y + ImGui::GetStyle().FramePadding.y },
-        ImGui::GetColorU32( accent ), prompt.c_str() );
+        ImGui::GetColorU32( theme.accent ), prompt.c_str() );
     ImGui::PopClipRect();
     if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "%s", prompt.c_str() );
     ImGui::SameLine();
@@ -185,7 +183,7 @@ void_t orbit::console_panel::draw_prompt(
     }
 }
 
-void_t orbit::console_panel::draw(
+void_t orbit::console_panel::draw( orbit::theme_in_t theme,
     orbit::core::repository_t const * const repo, bool_t const allow_submit )
 {
     // Layout was reserved before the workspace was drawn. Resize on the next frame.
@@ -203,13 +201,13 @@ void_t orbit::console_panel::draw(
     if( ImGui::BeginChild( "Git console", { 0, space }, ImGuiChildFlags_AlwaysUseWindowPadding,
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse ) )
     {
-        draw_header();
+        draw_header( theme );
         if( show_body && expanded_ )
         {
             // The workspace's ProggyForever vector font is monospaced.
             ImGui::PushFont( ImGui::GetIO().FontDefault, 16.f );
-            draw_output();
-            draw_prompt( repo, allow_submit );
+            draw_output( theme );
+            draw_prompt( theme, repo, allow_submit );
             ImGui::PopFont();
         }
     }

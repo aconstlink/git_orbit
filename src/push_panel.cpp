@@ -11,10 +11,6 @@ namespace
 {
 using namespace motor::core::types;
 
-constexpr ImVec4 mint{ 0.43f, 0.89f, 0.79f, 1.f };
-constexpr ImVec4 amber{ 1.f, 0.78f, 0.49f, 1.f };
-constexpr ImVec4 red{ 1.f, 0.57f, 0.57f, 1.f };
-
 void_t message( ImVec4 const & color, motor::string_in_t text )
 {
     ImGui::PushStyleColor( ImGuiCol_Text, color );
@@ -155,21 +151,22 @@ void_t orbit::push_panel::draw_destination()
     ImGui::EndDisabled();
 }
 
-void_t orbit::push_panel::draw_history()
+void_t orbit::push_panel::draw_history( orbit::theme_in_t theme )
 {
     ImGui::Separator();
     if( !preview_.known_destination )
     {
-        message( amber, "No local record of this destination. Showing all reachable commits." );
+        message(
+            theme.warning, "No local record of this destination. Showing all reachable commits." );
     }
     else if( preview_.behind )
     {
-        message(
-            amber, "The local branch is behind. Integrate the remote changes before pushing." );
+        message( theme.warning,
+            "The local branch is behind. Integrate the remote changes before pushing." );
     }
     else if( !preview_.outgoing_count )
     {
-        ImGui::TextColored( mint, "Up to date with the last known destination." );
+        ImGui::TextColored( theme.accent, "Up to date with the last known destination." );
     }
 
     ImGui::Text( "%zu %s", preview_.outgoing_count,
@@ -211,7 +208,7 @@ void_t orbit::push_panel::draw_history()
         {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
-            ImGui::TextColored( mint, "%.9s", commit.id.c_str() );
+            ImGui::TextColored( theme.accent, "%.9s", commit.id.c_str() );
             if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "%s", commit.id.c_str() );
             ImGui::TableNextColumn();
             ImGui::TextUnformatted( commit.subject.c_str() );
@@ -223,7 +220,7 @@ void_t orbit::push_panel::draw_history()
     ImGui::PopStyleVar();
 }
 
-void_t orbit::push_panel::confirm()
+void_t orbit::push_panel::confirm( orbit::theme_in_t theme )
 {
     if( !preview_.has_upstream )
     {
@@ -232,10 +229,9 @@ void_t orbit::push_panel::confirm()
     }
 
     ImGui::BeginDisabled( busy() || !orbit::core::can_push( preview_, set_upstream_ ) );
-    ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.09f, 0.40f, 0.35f, 1.f ) );
-    ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.12f, 0.50f, 0.42f, 1.f ) );
+    theme.push_action();
     if( ImGui::Button( "Push...", { 118, 0 } ) ) ImGui::OpenPopup( "Confirm push" );
-    ImGui::PopStyleColor( 2 );
+    orbit::theme::pop_action();
     ImGui::EndDisabled();
 
     auto const size = ImGui::GetIO().DisplaySize;
@@ -245,7 +241,7 @@ void_t orbit::push_panel::confirm()
     if( !ImGui::BeginPopupModal( "Confirm push", nullptr, ImGuiWindowFlags_AlwaysAutoResize ) )
         return;
 
-    ImGui::TextColored( mint, "Publish local branch" );
+    ImGui::TextColored( theme.accent, "Publish local branch" );
     target( preview_ );
     ImGui::TextWrapped( "Local tip %.12s   /   %zu %s", preview_.head.c_str(),
         preview_.outgoing_count, preview_.known_destination ? "outgoing" : "reachable commits" );
@@ -273,7 +269,7 @@ void_t orbit::push_panel::confirm()
     ImGui::EndPopup();
 }
 
-bool_t orbit::push_panel::draw()
+bool_t orbit::push_panel::draw( orbit::theme_in_t theme )
 {
     bool_t const refresh = finish();
     ImGui::AlignTextToFramePadding();
@@ -291,7 +287,7 @@ bool_t orbit::push_panel::draw()
     if( !active() ) return true;
 
     ImGui::Separator();
-    if( !notice_.empty() ) message( failed_ ? red : mint, notice_ );
+    if( !notice_.empty() ) message( failed_ ? theme.negative : theme.accent, notice_ );
     if( busy() )
     {
         if( pushing_.valid() )
@@ -318,12 +314,12 @@ bool_t orbit::push_panel::draw()
     }
     else if( !preview_.error.empty() )
     {
-        message( amber, preview_.error );
+        message( theme.warning, preview_.error );
     }
     else
     {
-        draw_history();
-        confirm();
+        draw_history( theme );
+        confirm( theme );
     }
     return refresh;
 }

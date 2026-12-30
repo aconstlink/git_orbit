@@ -12,14 +12,10 @@ namespace
 {
 using namespace motor::core::types;
 
-constexpr ImVec4 mint{ 0.43f, 0.89f, 0.79f, 1.f };
-constexpr ImVec4 muted{ 0.60f, 0.67f, 0.77f, 1.f };
-constexpr ImVec4 amber{ 1.f, 0.78f, 0.49f, 1.f };
-
-void_t warning( motor::string_in_t text )
+void_t warning( orbit::theme_in_t theme, motor::string_in_t text )
 {
     if( text.empty() ) return;
-    ImGui::PushStyleColor( ImGuiCol_Text, amber );
+    ImGui::PushStyleColor( ImGuiCol_Text, theme.warning );
     ImGui::TextWrapped( "%s", text.c_str() );
     ImGui::PopStyleColor();
 }
@@ -143,14 +139,14 @@ void_t orbit::github_panel::poll()
     }
 }
 
-void_t orbit::github_panel::draw_sign_in()
+void_t orbit::github_panel::draw_sign_in( orbit::theme_in_t theme )
 {
     auto const width = std::min( 610.f, ImGui::GetContentRegionAvail().x );
     ImGui::SetCursorPosX(
         ImGui::GetCursorPosX() + ( ImGui::GetContentRegionAvail().x - width ) * 0.5f );
     if( ImGui::BeginChild( "Connect", { width, 0 }, ImGuiChildFlags_AlwaysUseWindowPadding ) )
     {
-        ImGui::TextColored( mint, "GITHUB" );
+        ImGui::TextColored( theme.accent, "GITHUB" );
         ImGui::PushFont( nullptr, 25 );
         ImGui::TextUnformatted( "Connect your account" );
         ImGui::PopFont();
@@ -163,9 +159,9 @@ void_t orbit::github_panel::draw_sign_in()
             ImGuiInputTextFlags_Password | ImGuiInputTextFlags_NoUndoRedo |
                 ImGuiInputTextFlags_EnterReturnsTrue );
         ImGui::TextDisabled( "Kept in memory for this session only." );
-        warning( notice_ );
+        warning( theme, notice_ );
         ImGui::BeginDisabled( !token_[ 0 ] || reading_.valid() );
-        ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.09f, 0.40f, 0.35f, 1.f ) );
+        theme.push_action();
         if( ( ImGui::Button( "Sign in", { 128, 0 } ) || enter ) && token_[ 0 ] &&
             !reading_.valid() )
         {
@@ -176,7 +172,7 @@ void_t orbit::github_panel::draw_sign_in()
             else
                 notice_ = "Check your GitHub token for spaces or invalid characters.";
         }
-        ImGui::PopStyleColor();
+        orbit::theme::pop_action();
         ImGui::EndDisabled();
         ImGui::Spacing();
         ImGui::Separator();
@@ -188,7 +184,7 @@ void_t orbit::github_panel::draw_sign_in()
     ImGui::EndChild();
 }
 
-void_t orbit::github_panel::draw_list()
+void_t orbit::github_panel::draw_list( orbit::theme_in_t theme )
 {
     ImGui::SetNextItemWidth( -1 );
     if( ImGui::InputTextWithHint(
@@ -236,12 +232,12 @@ void_t orbit::github_panel::draw_list()
                 if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "%s", repo.full_name.c_str() );
 
                 ImGui::TableNextColumn();
-                ImGui::TextColored(
-                    repo.visibility == "private" ? amber : muted, "%s", repo.visibility.c_str() );
+                ImGui::TextColored( repo.visibility == "private" ? theme.warning : theme.muted,
+                    "%s", repo.visibility.c_str() );
                 ImGui::TableNextColumn();
                 auto const match = local_.find( orbit::core::github_remote_name( repo.url ) );
                 if( match != local_.end() )
-                    ImGui::TextColored( mint, "%zu", match->second.size() );
+                    ImGui::TextColored( theme.accent, "%zu", match->second.size() );
                 else
                     ImGui::TextDisabled( matching_.valid() ? "..." : "-" );
             }
@@ -251,11 +247,12 @@ void_t orbit::github_panel::draw_list()
     ImGui::PopStyleVar();
 }
 
-orbit::core::path_t orbit::github_panel::draw_details( orbit::core::scan_result_in_t scan )
+orbit::core::path_t orbit::github_panel::draw_details(
+    orbit::theme_in_t theme, orbit::core::scan_result_in_t scan )
 {
     if( visible_.empty() ) return {};
     auto const & repo = catalog_.repositories[ selected_ ];
-    ImGui::TextColored( mint, "GITHUB REPOSITORY" );
+    ImGui::TextColored( theme.accent, "GITHUB REPOSITORY" );
     ImGui::PushFont( nullptr, 23 );
     ImGui::TextWrapped( "%s", repo.full_name.c_str() );
     ImGui::PopFont();
@@ -267,13 +264,14 @@ orbit::core::path_t orbit::github_panel::draw_details( orbit::core::scan_result_
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::TextUnformatted( "Local checkouts" );
-    warning( scan.error );
+    warning( theme, scan.error );
     if( matching_.valid() )
     {
         ImGui::TextDisabled( "Checking local remotes..." );
         return {};
     }
-    if( unreadable_ ) ImGui::TextColored( amber, "Unreadable checkouts   %zu", unreadable_ );
+    if( unreadable_ )
+        ImGui::TextColored( theme.warning, "Unreadable checkouts   %zu", unreadable_ );
 
     auto const match = local_.find( orbit::core::github_remote_name( repo.url ) );
     if( match == local_.end() )
@@ -298,11 +296,12 @@ orbit::core::path_t orbit::github_panel::draw_details( orbit::core::scan_result_
     return open;
 }
 
-orbit::core::path_t orbit::github_panel::draw( orbit::core::scan_result_in_t scan )
+orbit::core::path_t orbit::github_panel::draw(
+    orbit::theme_in_t theme, orbit::core::scan_result_in_t scan )
 {
     if( !client_ )
     {
-        draw_sign_in();
+        draw_sign_in( theme );
         return {};
     }
 
@@ -318,7 +317,7 @@ orbit::core::path_t orbit::github_panel::draw( orbit::core::scan_result_in_t sca
     if( catalog_.login.empty() )
         ImGui::TextDisabled( "Signing in to GitHub..." );
     else
-        ImGui::TextColored( mint, "@%s", catalog_.login.c_str() );
+        ImGui::TextColored( theme.accent, "@%s", catalog_.login.c_str() );
 
     if( ImGui::GetContentRegionAvail().x > 465.f ) ImGui::SameLine();
     if( !catalog_.login.empty() )
@@ -333,7 +332,7 @@ orbit::core::path_t orbit::github_panel::draw( orbit::core::scan_result_in_t sca
         sign_out();
         return {};
     }
-    warning( notice_ );
+    warning( theme, notice_ );
     if( reading_.valid() ) ImGui::ProgressBar( -float_t( ImGui::GetTime() ) - 1.f, { -1, 5 }, "" );
     if( catalog_.login.empty() ) return {};
 
@@ -343,11 +342,11 @@ orbit::core::path_t orbit::github_panel::draw( orbit::core::scan_result_in_t sca
     ImVec2 const list_size =
         stacked ? ImVec2( 0, std::max( 190.f, space.y * 0.5f ) ) : ImVec2( space.x * 0.54f, 0 );
     if( ImGui::BeginChild( "GitHub list", list_size, ImGuiChildFlags_AlwaysUseWindowPadding ) )
-        draw_list();
+        draw_list( theme );
     ImGui::EndChild();
     if( !stacked ) ImGui::SameLine();
     if( ImGui::BeginChild( "GitHub details", {}, ImGuiChildFlags_AlwaysUseWindowPadding ) )
-        open = draw_details( scan );
+        open = draw_details( theme, scan );
     ImGui::EndChild();
     return open;
 }

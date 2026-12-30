@@ -20,6 +20,8 @@ if( GIT_ORBIT_BUILD_APP )
     add_executable( git_orbit
         src/main.cpp
         src/workspace.cpp src/workspace.hpp
+        src/theme.cpp src/theme.hpp
+        src/theme_preference.cpp src/theme_preference.hpp
         src/changes_panel.cpp src/changes_panel.hpp
         src/push_panel.cpp src/push_panel.hpp
         src/github_panel.cpp src/github_panel.hpp
@@ -84,6 +86,18 @@ if( BUILD_TESTING )
     add_executable( orbit_terminal_tests tests/terminal_test.cpp )
     target_link_libraries( orbit_terminal_tests PRIVATE orbit::core )
     add_test( NAME git_terminal COMMAND orbit_terminal_tests )
+
+    add_executable( orbit_theme_tests tests/theme_preference_test.cpp src/theme_preference.cpp )
+    target_include_directories( orbit_theme_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+    target_link_libraries( orbit_theme_tests PRIVATE orbit::core )
+    add_test( NAME theme_preference COMMAND orbit_theme_tests )
+
+    if( GIT_ORBIT_BUILD_APP )
+        add_executable( orbit_color_tests tests/theme_colors_test.cpp src/theme.cpp )
+        target_include_directories( orbit_color_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+        target_link_libraries( orbit_color_tests PRIVATE orbit::core imgui )
+        add_test( NAME theme_colors COMMAND orbit_color_tests )
+    endif()
 
     set_tests_properties( git_status git_push github_catalog github_remotes
         git_stage console_commands git_terminal PROPERTIES TIMEOUT 90 )

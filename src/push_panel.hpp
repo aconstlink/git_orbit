@@ -1,5 +1,7 @@
 #pragma once
 
+#include <theme.hpp>
+
 #include <orbit/core/push.hpp>
 
 #include <array>
@@ -25,7 +27,7 @@ class push_panel
         return reading_.valid() || pushing_.valid();
     }
     // Return true after a push or when returning to the Changes panel.
-    bool_t draw();
+    bool_t draw( orbit::theme_in_t theme );
 
   private:
 
@@ -33,8 +35,8 @@ class push_panel
         std::size_t const offset = 0 );
     bool_t finish();
     void_t draw_destination();
-    void_t draw_history();
-    void_t confirm();
+    void_t draw_history( orbit::theme_in_t theme );
+    void_t confirm( orbit::theme_in_t theme );
 
     orbit::core::path_t root_;
     orbit::core::push_preview_t preview_;
