@@ -1,6 +1,6 @@
 #pragma once
 
-#include <orbit/core/git.hpp>
+#include <orbit/core/git.h>
 
 #include <memory>
 #include <mutex>

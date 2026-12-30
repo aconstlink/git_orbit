@@ -1,5 +1,5 @@
-#include <orbit/core/terminal.hpp>
-#include <orbit/core/changes.hpp>
+#include <orbit/core/terminal.h>
+#include <orbit/core/changes.h>
 
 #include <chrono>
 #include <cstdlib>

@@ -1,4 +1,4 @@
-#include <changes_panel.hpp>
+#include <changes_panel.h>
 
 #include <imgui.h>
 

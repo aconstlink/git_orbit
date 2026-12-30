@@ -1,9 +1,9 @@
 #pragma once
 
-#include <theme.hpp>
+#include <theme.h>
 
-#include <orbit/core/terminal.hpp>
-#include <orbit/core/repositories.hpp>
+#include <orbit/core/terminal.h>
+#include <orbit/core/repositories.h>
 
 #include <array>
 

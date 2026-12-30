@@ -19,14 +19,14 @@ add_subdirectory( lib/orbit/core )
 if( GIT_ORBIT_BUILD_APP )
     add_executable( git_orbit
         src/main.cpp
-        src/workspace.cpp src/workspace.hpp
-        src/theme.cpp src/theme.hpp
-        src/theme_preference.cpp src/theme_preference.hpp
-        src/changes_panel.cpp src/changes_panel.hpp
-        src/push_panel.cpp src/push_panel.hpp
-        src/github_panel.cpp src/github_panel.hpp
-        src/github_http.hpp
-        src/console_panel.cpp src/console_panel.hpp
+        src/workspace.cpp src/workspace.h
+        src/theme.cpp src/theme.h
+        src/theme_preference.cpp src/theme_preference.h
+        src/changes_panel.cpp src/changes_panel.h
+        src/push_panel.cpp src/push_panel.h
+        src/github_panel.cpp src/github_panel.h
+        src/github_http.h
+        src/console_panel.cpp src/console_panel.h
     )
     target_include_directories( git_orbit PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
     target_link_libraries( git_orbit

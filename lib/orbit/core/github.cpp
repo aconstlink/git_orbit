@@ -1,4 +1,4 @@
-#include <orbit/core/github.hpp>
+#include <orbit/core/github.h>
 
 #include <nlohmann/json.hpp>
 

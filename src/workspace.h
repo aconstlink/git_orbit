@@ -1,12 +1,12 @@
 #pragma once
 
-#include <changes_panel.hpp>
-#include <console_panel.hpp>
-#include <github_panel.hpp>
-#include <push_panel.hpp>
-#include <theme.hpp>
+#include <changes_panel.h>
+#include <console_panel.h>
+#include <github_panel.h>
+#include <push_panel.h>
+#include <theme.h>
 
-#include <orbit/core/repositories.hpp>
+#include <orbit/core/repositories.h>
 #include <orbit/core/status_loader.hpp>
 
 #include <array>

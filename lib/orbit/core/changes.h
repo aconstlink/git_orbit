@@ -1,7 +1,7 @@
 #pragma once
 
-#include <orbit/core/git.hpp>
-#include <orbit/core/status.hpp>
+#include <orbit/core/git.h>
+#include <orbit/core/status.h>
 
 #include <string_view>
 

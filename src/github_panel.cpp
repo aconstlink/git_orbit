@@ -1,5 +1,5 @@
-#include <github_panel.hpp>
-#include <github_http.hpp>
+#include <github_panel.h>
+#include <github_http.h>
 
 #include <imgui.h>
 

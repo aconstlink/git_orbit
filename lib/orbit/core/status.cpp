@@ -1,5 +1,5 @@
-#include <orbit/core/status.hpp>
-#include <orbit/core/git.hpp>
+#include <orbit/core/status.h>
+#include <orbit/core/git.h>
 
 #include <array>
 #include <cstddef>

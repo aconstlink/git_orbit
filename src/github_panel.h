@@ -1,9 +1,9 @@
 #pragma once
 
-#include <theme.hpp>
+#include <theme.h>
 
-#include <orbit/core/github.hpp>
-#include <orbit/core/github_remotes.hpp>
+#include <orbit/core/github.h>
+#include <orbit/core/github_remotes.h>
 
 #include <motor/std/map>
 

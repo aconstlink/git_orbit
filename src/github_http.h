@@ -1,6 +1,6 @@
 #pragma once
 
-#include <orbit/core/github.hpp>
+#include <orbit/core/github.h>
 
 #include <memory>
 #include <stop_token>

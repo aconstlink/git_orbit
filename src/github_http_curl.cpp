@@ -1,4 +1,4 @@
-#include <github_http.hpp>
+#include <github_http.h>
 
 #include <curl/curl.h>
 

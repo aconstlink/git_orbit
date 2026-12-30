@@ -1,4 +1,4 @@
-#include <orbit/core/push.hpp>
+#include <orbit/core/push.h>
 
 #include <chrono>
 #include <cstdlib>

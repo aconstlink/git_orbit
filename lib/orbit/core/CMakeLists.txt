@@ -4,24 +4,24 @@ find_package( Threads REQUIRED )
 set( sources
     api.h
     typedefs.h
-    repositories.hpp
+    repositories.h
     repositories.cpp
-    git.hpp
+    git.h
     git.cpp
-    activity.hpp
-    console.hpp
+    activity.h
+    console.h
     console.cpp
-    terminal.hpp
+    terminal.h
     terminal.cpp
-    github.hpp
+    github.h
     github.cpp
-    github_remotes.hpp
+    github_remotes.h
     github_remotes.cpp
-    push.hpp
+    push.h
     push.cpp
-    changes.hpp
+    changes.h
     changes.cpp
-    status.hpp
+    status.h
     status.cpp
     status_loader.hpp
 )

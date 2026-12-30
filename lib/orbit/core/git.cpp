@@ -1,5 +1,5 @@
-#include <orbit/core/activity.hpp>
-#include <orbit/core/console.hpp>
+#include <orbit/core/activity.h>
+#include <orbit/core/console.h>
 
 #include <utility>
 

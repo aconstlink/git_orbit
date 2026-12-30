@@ -160,7 +160,7 @@ tests run without either HTTP transport.
 ## Core library
 
 The application and tests link to `orbit::core`. This target supplies the
-include root for `#include <orbit/core/repositories.hpp>` and the public
+include root for `#include <orbit/core/repositories.h>` and the public
 Motor dependencies used by its types. The library follows
 `MOTOR_LIBRARY_BUILD_SHARED` (on by default). For a static build, configure a
 separate build directory with `-DMOTOR_LIBRARY_BUILD_SHARED=OFF`.
@@ -188,11 +188,11 @@ ctest --test-dir build-core -C Release --output-on-failure
 - [console_panel.cpp](src/console_panel.cpp) draws the prompt, controls and selectable transcript.
 - [push_panel.cpp](src/push_panel.cpp) manages destination selection, review, confirmation and progress.
 - [github_panel.cpp](src/github_panel.cpp) manages sign-in, filtering and local checkout selection.
-- [github_http.hpp](src/github_http.hpp) creates a session for the WinHTTP and libcurl transports.
+- [github_http.h](src/github_http.h) creates a session for the WinHTTP and libcurl transports.
 - [github.cpp](lib/orbit/core/github.cpp) reads the GitHub account and paginated repository list.
 - [github_remotes.cpp](lib/orbit/core/github_remotes.cpp) matches GitHub remotes to local checkouts.
 - [repositories.cpp](lib/orbit/core/repositories.cpp) reads the folder and Git HEAD.
-- [git.hpp](lib/orbit/core/git.hpp) runs Git with an explicit working directory and separate output streams.
+- [git.h](lib/orbit/core/git.h) runs Git with an explicit working directory and separate output streams.
 - [git.cpp](lib/orbit/core/git.cpp) captures UI requests and records their results.
 - [console.cpp](lib/orbit/core/console.cpp) parses console arguments and filters sensitive lines.
 - [terminal.cpp](lib/orbit/core/terminal.cpp) runs commands, streams output and keeps session history.

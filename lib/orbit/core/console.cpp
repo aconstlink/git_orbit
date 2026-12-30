@@ -1,4 +1,4 @@
-#include <orbit/core/console.hpp>
+#include <orbit/core/console.h>
 
 #include <algorithm>
 #include <utility>

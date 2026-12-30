@@ -1,8 +1,8 @@
 #pragma once
 
-#include <theme.hpp>
+#include <theme.h>
 
-#include <orbit/core/changes.hpp>
+#include <orbit/core/changes.h>
 
 #include <motor/std/map>
 

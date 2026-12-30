@@ -1,6 +1,6 @@
 #pragma once
 
-#include <orbit/core/status.hpp>
+#include <orbit/core/status.h>
 
 #include <condition_variable>
 #include <exception>

@@ -1,5 +1,5 @@
-#include <orbit/core/github_remotes.hpp>
-#include <orbit/core/git.hpp>
+#include <orbit/core/github_remotes.h>
+#include <orbit/core/git.h>
 
 #include <algorithm>
 #include <charconv>

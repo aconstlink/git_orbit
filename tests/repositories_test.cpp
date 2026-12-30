@@ -1,4 +1,4 @@
-#include <orbit/core/repositories.hpp>
+#include <orbit/core/repositories.h>
 
 #include <motor/memory/global.h>
 

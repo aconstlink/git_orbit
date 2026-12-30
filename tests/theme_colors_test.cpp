@@ -1,4 +1,4 @@
-#include <theme.hpp>
+#include <theme.h>
 
 #include <algorithm>
 #include <cmath>
