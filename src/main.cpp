@@ -40,6 +40,7 @@ class application final : public motor::application::app
     {
         motor::application::window_info_t info;
         info.window_name = "gitOrbit";
+        info.dpi_aware = true;
         info.w = 1080;
         info.h = 680;
         info.x = 80;

@@ -259,8 +259,8 @@ void_t orbit::changes_panel::read_selection()
 
 // The same path may have both a staged and a worktree diff. Keep their checks
 // and range anchors independent. Untracked rows follow unstaged rows.
-void_t orbit::changes_panel::toggle_or_extend(
-    bool_t const staged, std::size_t const row, bool_t const range )
+void_t orbit::changes_panel::set_checked(
+    bool_t const staged, std::size_t const row, bool_t const range, bool_t const checked )
 {
     auto & side = staged ? staged_ : worktree_;
     if( !range || side.anchor == std::string_view::npos ) side.anchor = row;
@@ -275,7 +275,8 @@ void_t orbit::changes_panel::toggle_or_extend(
         auto const & name = paths_for( *status_, kind )[ index ];
         if( name.ends_with( '/' ) ) continue;
 
-        if( range || !side.marked.contains( name ) )
+        // Apply the clicked row's new state to every eligible row in the range.
+        if( checked )
             side.marked[ name ] = kind;
         else
             side.marked.erase( name );
@@ -408,10 +409,11 @@ void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme, float_t const h
                     {
                         ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 1, 1 } );
                         if( ImGui::Checkbox( "##mark", &checked ) )
-                            toggle_or_extend( staged, row, shift );
+                            set_checked( staged, row, shift, checked );
                         ImGui::PopStyleVar();
                         if( ImGui::IsItemHovered() )
-                            ImGui::SetTooltip( "Select for %s. Shift selects a range.",
+                            ImGui::SetTooltip(
+                                "Select for %s. Shift-click to check or clear a range.",
                                 staged ? "unstaging" : "staging" );
                     }
 
@@ -425,7 +427,7 @@ void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme, float_t const h
                         if( eligible )
                         {
                             if( ctrl || shift )
-                                toggle_or_extend( staged, row, shift );
+                                set_checked( staged, row, shift, !checked );
                             else
                                 side.anchor = row;
                         }
@@ -455,8 +457,9 @@ void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme, float_t const h
                     if( ImGui::IsItemHovered() )
                     {
                         if( eligible )
-                            ImGui::SetTooltip( "%s   %s\nShift-click to select a range. Ctrl-click "
-                                               "to toggle a file.",
+                            ImGui::SetTooltip(
+                                "%s   %s\nShift-click to check or clear a range. Ctrl-click "
+                                "to toggle a file.",
                                 label, text.c_str() );
                         else
                             ImGui::SetTooltip( "%s   %s", label, text.c_str() );

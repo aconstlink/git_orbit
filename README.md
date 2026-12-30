@@ -68,10 +68,13 @@ the diff below the list. **Copy diff** copies the selected patch.
    conflicts. gitOrbit checks the branch, HEAD and staged content again
    before committing. If they changed, review the updated list and retry.
 
-Click a file and Shift-click another to check the range in either direction
-within a section. Ctrl-click or use a checkbox to toggle a single file.
-A plain click updates the diff and sets a new starting point without clearing
-checks. **Select all** applies to its section. **Clear selection** clears both.
+Click a file to set a starting point. Shift-click an unchecked file or
+checkbox to check the entire range, or a checked one to clear the range.
+Both endpoints are included. This works in either direction within each
+section and leaves all other checks unchanged. Ctrl-click or use a checkbox
+to toggle a single file. A plain click updates the diff and sets a new
+starting point without clearing checks. **Select all** applies to its
+section. **Clear selection** clears both.
 
 Git errors appear in the panel. Each checkout keeps its own message draft
 for the current session, including after a failed commit. A successful commit

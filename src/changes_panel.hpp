@@ -59,7 +59,8 @@ class changes_panel
     bool_t finish();
     void_t invalidate_diff();
     void_t read_selection();
-    void_t toggle_or_extend( bool_t const staged, std::size_t const row, bool_t const range );
+    void_t set_checked(
+        bool_t const staged, std::size_t const row, bool_t const range, bool_t const checked );
     void_t draw_group( orbit::theme_in_t theme, bool_t const staged );
     void_t draw_selection( orbit::theme_in_t theme );
     void_t draw_files( orbit::theme_in_t theme );
