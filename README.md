@@ -72,13 +72,18 @@ files or staging in another client, use **Refresh** in the active repository
 menu or the context menu in **Repositories**.
 **Scan** also rediscovers repositories. Hover over a long path to see its full name.
 
-Select a file row to review its diff. Changes and History show additions
-on green and deletions on red, with Git's `+` and `-` markers in front of the
-code. **Copy diff** copies the original patch.
+Select a file row to review its diff. **Diff** beside **Commit message**
+hides or reopens the preview. Drag the divider to resize it. Narrow windows
+put the preview below the list.
 
-Use **Diff** above the list to hide or reopen the preview. The button is
-highlighted when the preview is open. Drag the divider to resize it. Narrow
-windows put the diff below the list.
+**Pretty** starts on in Changes and History. It shows line numbers, keeps
+one line of context on each side and highlights the changed part of similar
+lines. Additions keep their green background and `+`, deletions their red
+background and `-`. Switch **Pretty** off to see the original Git output.
+Both views share the setting for the session. Switching uses the loaded
+patch. Combined, truncated or unusually large patches use the original view.
+**Copy diff** copies the original patch in either mode and is unavailable for
+truncated previews.
 
 1. Choose the section you want to inspect. **Staged** compares HEAD with
    the index. **Working tree** contains **Unstaged** changes relative to the
@@ -107,7 +112,8 @@ Both endpoints are included. This works in either direction within each
 section and leaves all other checks unchanged. Ctrl-click or use a checkbox
 to toggle a single file. A plain click updates the diff and sets a new
 starting point without clearing checks. **Select all** applies to its
-section. **Clear selection** clears both.
+section. **Clear selection** appears beside **Diff** when any boxes are checked.
+It clears both sections and becomes an **×** button in narrow windows.
 
 Git errors appear in the panel. Each checkout keeps its own message draft
 for the current session, including after a failed commit. A successful commit
@@ -173,8 +179,8 @@ Run these commands in PowerShell from the checkout root.
 ```powershell
 git submodule update --init --recursive
 cmake -S . -B build -A x64
-cmake --build build --config Release --target git_orbit orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_theme_tests orbit_color_tests --parallel 2
-ctest --test-dir build -C Release --output-on-failure -R "^(repository_scan|git_status|git_push|github_catalog|github_remotes|git_stage|git_history|git_files|git_submodules|console_commands|git_terminal|theme_preference|theme_colors)$"
+cmake --build build --config Release --target git_orbit orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_pretty_tests orbit_theme_tests orbit_color_tests --parallel 2
+ctest --test-dir build -C Release --output-on-failure -R "^(repository_scan|git_status|git_push|github_catalog|github_remotes|git_stage|git_history|git_files|git_submodules|console_commands|git_terminal|pretty_diff|theme_preference|theme_colors)$"
 .\build\bin\Release\gitOrbit.exe ..
 ```
 
@@ -207,7 +213,7 @@ The GitHub tests use sample responses and local Git fixtures without credentials
 
 ```powershell
 cmake -S . -B build-core -A x64 -DGIT_ORBIT_BUILD_APP=OFF
-cmake --build build-core --target orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_theme_tests --config Release
+cmake --build build-core --target orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_pretty_tests orbit_theme_tests --config Release
 ctest --test-dir build-core -C Release --output-on-failure
 ```
 
@@ -222,7 +228,9 @@ ctest --test-dir build-core -C Release --output-on-failure
 - [history_panel.cpp](src/history_panel.cpp) presents commits and the selected patch.
 - [files_panel.cpp](src/files_panel.cpp) presents the project tree and a read-only file preview.
 - [panel_reader.hpp](src/panel_reader.hpp) keeps only the newest pending preview request.
-- [text_preview.cpp](src/text_preview.cpp) draws visible lines of files and diffs.
+- [text_preview.cpp](src/text_preview.cpp) draws visible lines of files and original patches.
+- [pretty_diff.cpp](src/pretty_diff.cpp) indexes line ranges and inline changes on the reader thread.
+- [patch_preview.cpp](src/patch_preview.cpp) draws the shared diff controls and focused view.
 - [console_panel.cpp](src/console_panel.cpp) draws the prompt, controls and selectable transcript.
 - [push_panel.cpp](src/push_panel.cpp) manages destination selection, review, confirmation and progress.
 - [github_panel.cpp](src/github_panel.cpp) manages sign-in, filtering and local checkout selection.
@@ -251,6 +259,7 @@ ctest --test-dir build-core -C Release --output-on-failure
 - [git_push_test.cpp](tests/git_push_test.cpp) tests first pushes, follow-ups and rejections against local bare remotes.
 - [github_test.cpp](tests/github_test.cpp) tests pagination, filtering, cancellation and API errors.
 - [github_remotes_test.cpp](tests/github_remotes_test.cpp) tests SSH and HTTPS matching across checkouts.
+- [pretty_diff_test.cpp](tests/pretty_diff_test.cpp) tests context folding, line numbers, UTF-8 highlights and fallback to the original patch.
 - [theme_preference_test.cpp](tests/theme_preference_test.cpp) tests local settings in temporary folders.
 - [theme_colors_test.cpp](tests/theme_colors_test.cpp) checks light and dark text contrast with ImGui.
 - [repositories_test.cpp](tests/repositories_test.cpp) tests the scanner with temporary fixtures.

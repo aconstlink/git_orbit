@@ -30,10 +30,22 @@ void_t orbit::history_panel::read_patch( motor::string_in_t id )
 {
     selected_ = id;
     preview_ = {};
-    patch_error_.clear();
-    truncated_ = false;
     patch_reader_.request( [ root = root_, id ]( std::stop_token const & stop )
-    { return orbit::core::read_commit_diff( root, id, stop ); } );
+    {
+        auto diff = orbit::core::read_commit_diff( root, id, stop );
+        orbit::patch_preview_t result;
+        if( stop.stop_requested() ) return result;
+        if( diff.exit_code != 0 )
+        {
+            result.error = std::move( diff.error );
+            if( result.error.empty() ) result.error = "Unable to load commit diff.";
+            return result;
+        }
+        result.truncated = diff.truncated;
+        result.text = std::move( diff.output );
+        result.index_patch( stop );
+        return result;
+    } );
 }
 
 void_t orbit::history_panel::draw_list( orbit::theme_in_t theme )
@@ -83,42 +95,21 @@ void_t orbit::history_panel::draw_list( orbit::theme_in_t theme )
     ImGui::EndChild();
 }
 
-void_t orbit::history_panel::draw_patch( orbit::theme_in_t theme )
+void_t orbit::history_panel::draw_patch( orbit::theme_in_t theme, bool_ref_t pretty )
 {
-    if( auto patch = patch_reader_.take() )
-    {
-        if( patch->exit_code != 0 )
-        {
-            patch_error_ = std::move( patch->error );
-            if( patch_error_.empty() ) patch_error_ = "Unable to load commit diff.";
-        }
-        else
-        {
-            truncated_ = patch->truncated;
-            preview_.text = std::move( patch->output );
-            preview_.index( orbit::text_preview::format::patch );
-        }
-        ImGui::SetNextWindowScroll( { 0, 0 } );
-    }
-    if( ImGui::BeginChild(
-            "##history-patch", {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar ) )
-    {
-        if( patch_reader_.busy() )
-            ImGui::TextDisabled( "Reading commit diff..." );
-        else if( !patch_error_.empty() )
-            ImGui::TextColored( theme.warning, "%s", patch_error_.c_str() );
-        else if( preview_.text.empty() )
-            ImGui::TextDisabled( "This commit has no file changes." );
-        else
-        {
-            if( truncated_ ) ImGui::TextColored( theme.warning, "Showing the first 1 MiB." );
-            preview_.draw( theme );
-        }
-    }
-    ImGui::EndChild();
+    if( auto patch = patch_reader_.take() ) preview_ = std::move( *patch );
+    if( patch_reader_.busy() )
+        ImGui::TextDisabled( "Reading commit diff..." );
+    else if( !preview_.error.empty() )
+        ImGui::TextColored( theme.warning, "%s", preview_.error.c_str() );
+    else if( preview_.text.empty() )
+        ImGui::TextDisabled( "This commit has no file changes." );
+    else
+        preview_.draw_patch(
+            theme, pretty, "##history-patch", selected_.substr( 0, 8 ).c_str(), theme.info );
 }
 
-void_t orbit::history_panel::draw( orbit::theme_in_t theme )
+void_t orbit::history_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty )
 {
     if( root_.empty() ) return;
     if( !history_ )
@@ -147,6 +138,6 @@ void_t orbit::history_panel::draw( orbit::theme_in_t theme )
     {
         draw_list( theme );
         ImGui::Separator();
-        draw_patch( theme );
+        draw_patch( theme, pretty );
     }
 }

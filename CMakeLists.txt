@@ -28,6 +28,8 @@ if( GIT_ORBIT_BUILD_APP )
         src/files_panel.cpp src/files_panel.h
         src/panel_reader.hpp
         src/text_preview.cpp src/text_preview.h
+        src/patch_preview.cpp src/patch_preview.h
+        src/pretty_diff.cpp src/pretty_diff.h
         src/push_panel.cpp src/push_panel.h
         src/github_panel.cpp src/github_panel.h
         src/github_http.h
@@ -103,6 +105,11 @@ if( BUILD_TESTING )
     add_executable( orbit_terminal_tests tests/terminal_test.cpp )
     target_link_libraries( orbit_terminal_tests PRIVATE orbit::core )
     add_test( NAME git_terminal COMMAND orbit_terminal_tests )
+
+    add_executable( orbit_pretty_tests tests/pretty_diff_test.cpp src/pretty_diff.cpp )
+    target_include_directories( orbit_pretty_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+    target_link_libraries( orbit_pretty_tests PRIVATE orbit::core )
+    add_test( NAME pretty_diff COMMAND orbit_pretty_tests )
 
     add_executable( orbit_theme_tests tests/theme_preference_test.cpp src/theme_preference.cpp )
     target_include_directories( orbit_theme_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )

@@ -405,7 +405,7 @@ void_t orbit::workspace::draw_details()
     case orbit::local_view::repositories:
         break;
     case orbit::local_view::history:
-        history_.draw( theme_ );
+        history_.draw( theme_, pretty_diff_ );
         break;
     case orbit::local_view::files:
         files_.draw( theme_ );
@@ -413,7 +413,7 @@ void_t orbit::workspace::draw_details()
     case orbit::local_view::changes:
         if( !changes_.loaded() )
             ImGui::TextDisabled( "Reading Git status..." );
-        else if( changes_.draw( theme_ ) )
+        else if( changes_.draw( theme_, pretty_diff_ ) )
         {
             history_.refresh();
             files_.refresh();

@@ -17,6 +17,8 @@ constexpr orbit::core::change_kind groups[] = { orbit::core::change_kind::staged
     orbit::core::change_kind::unstaged, orbit::core::change_kind::untracked };
 
 constexpr float_t stacked_width = 600.f;
+constexpr float_t message_height = 62.f;
+constexpr ImVec2 compact_padding{ 6, 2 };
 
 auto const & paths_for( orbit::core::status_in_t status, orbit::core::change_kind const kind )
 {
@@ -192,7 +194,6 @@ void_t orbit::changes_panel::invalidate_diff()
 {
     reading_.cancel();
     preview_ = {};
-    reset_scroll_ = true;
 }
 
 void_t orbit::changes_panel::read_selection()
@@ -206,7 +207,7 @@ void_t orbit::changes_panel::read_selection()
                           path = selected_path_ ]( std::stop_token const & stop )
     {
         auto diff = orbit::core::read_diff( root, *reviewed, kind, path, stop );
-        patch result;
+        orbit::patch_preview_t result;
         if( stop.stop_requested() ) return result;
 
         if( diff.exit_code != 0 )
@@ -218,7 +219,7 @@ void_t orbit::changes_panel::read_selection()
 
         result.text = std::move( diff.output );
         if( result.text.empty() ) result.text = "No textual differences.";
-        result.index( orbit::text_preview::format::patch, stop );
+        result.index_patch( stop );
         return result;
     } );
 }
@@ -251,39 +252,59 @@ void_t orbit::changes_panel::set_checked(
 
 void_t orbit::changes_panel::draw_selection( orbit::theme_in_t theme )
 {
-    if( status_->clean() ) return;
-
-    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 8, 4 } );
-    auto const & style = ImGui::GetStyle();
-    float_t const width = ImGui::GetContentRegionAvail().x;
-    float_t const diff_width = ImGui::CalcTextSize( "Diff" ).x + 38.f;
-    float_t const diff_x = ImGui::GetCursorPosX() + std::max( 0.f, width - diff_width );
-    float_t const right = ImGui::GetCursorScreenPos().x + width - diff_width - style.ItemSpacing.x;
-
-    ImGui::BeginDisabled( staged_.marked.empty() && worktree_.marked.empty() );
-    if( ImGui::Button( "Clear selection" ) )
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, compact_padding );
+    auto const width = ImGui::GetContentRegionAvail().x;
+    auto const diff_width = ImGui::CalcTextSize( "Diff" ).x + 38.f;
+    auto const diff_x = ImGui::GetCursorPosX() + width - diff_width;
+    constexpr float_t gap = 6.f;
+    bool_t const marked = !staged_.marked.empty() || !worktree_.marked.empty();
+    auto const available =
+        width - diff_width - gap - ( marked ? ImGui::GetFrameHeight() + gap : 0.f );
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(
+        !status_->clean() && available < ImGui::CalcTextSize( "Commit message" ).x
+            ? "Message"
+            : "Commit message" );
+    if( !status_->clean() )
     {
-        staged_ = {};
-        worktree_ = {};
-    }
-    ImGui::EndDisabled();
+        if( marked )
+        {
+            auto const full = ImGui::CalcTextSize( "Clear selection" ).x + 2.f * compact_padding.x;
+            bool_t const compact =
+                width < ImGui::GetItemRectSize().x + full + diff_width + gap * 2.f;
+            auto const size = compact ? ImGui::GetFrameHeight() : full;
+            ImGui::SameLine();
+            ImGui::SetCursorPosX( diff_x - gap - size );
+            if( ImGui::Button( compact ? "##clear-selection" : "Clear selection", { size, 0 } ) )
+            {
+                staged_ = {};
+                worktree_ = {};
+            }
+            if( compact )
+            {
+                auto const corner = ImGui::GetItemRectMin();
+                auto const x = corner.x + size * 0.5f;
+                auto const y = corner.y + size * 0.5f;
+                auto const color = ImGui::GetColorU32( ImGuiCol_Text );
+                auto * draw = ImGui::GetWindowDrawList();
+                draw->AddLine( { x - 4, y - 4 }, { x + 4, y + 4 }, color, 1.5f );
+                draw->AddLine( { x + 4, y - 4 }, { x - 4, y + 4 }, color, 1.5f );
+                ImGui::SetItemTooltip( "Clear selection" );
+            }
+        }
 
-    if( ImGui::GetItemRectMax().x <= right ) ImGui::SameLine();
-    ImGui::SetCursorPosX( diff_x );
-    ImGui::PushStyleVar( ImGuiStyleVar_ButtonTextAlign, { 1.f, 0.5f } );
-    if( show_diff_ ) theme.push_action();
-    bool_t const toggle = ImGui::Button( "Diff", { diff_width, 0 } );
-    draw_split_icon( width < stacked_width, show_diff_ );
-    if( show_diff_ ) orbit::theme::pop_action();
-    ImGui::PopStyleVar( 2 );
-
-    if( ImGui::IsItemHovered() )
-        ImGui::SetTooltip( show_diff_ ? "Hide diff preview" : "Show diff preview" );
-    if( toggle )
-    {
-        show_diff_ = !show_diff_;
-        invalidate_diff();
+        ImGui::SameLine();
+        ImGui::SetCursorPosX( diff_x );
+        ImGui::PushStyleVar( ImGuiStyleVar_ButtonTextAlign, { 1.f, 0.5f } );
+        if( show_diff_ ) theme.push_action();
+        bool_t const toggle = ImGui::Button( "Diff", { diff_width, 0 } );
+        draw_split_icon( width < stacked_width, show_diff_ );
+        if( show_diff_ ) orbit::theme::pop_action();
+        ImGui::PopStyleVar();
+        if( toggle ) show_diff_ = !show_diff_;
+        ImGui::SetItemTooltip( show_diff_ ? "Hide diff preview" : "Show diff preview" );
     }
+    ImGui::PopStyleVar();
 }
 
 void_t orbit::changes_panel::draw_group( orbit::theme_in_t theme, bool_t const staged )
@@ -441,14 +462,15 @@ void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme, float_t const h
     ImGui::PopStyleVar();
 }
 
-void_t orbit::changes_panel::draw_files( orbit::theme_in_t theme )
+void_t orbit::changes_panel::draw_files( orbit::theme_in_t theme, bool_ref_t pretty )
 {
     auto const & style = ImGui::GetStyle();
-    draw_selection( theme );
     auto const space = ImGui::GetContentRegionAvail();
     bool_t const stacked = space.x < stacked_width;
     bool_t const split = show_diff_ && !status_->clean();
-    float_t const height = std::max( stacked && split ? 280.f : 144.f, space.y - 112.f );
+    auto const editor = message_height + ImGui::GetTextLineHeight() + 2.f * compact_padding.y +
+                        3.f * style.ItemSpacing.y + 1.f;
+    float_t const height = std::max( stacked && split ? 280.f : 144.f, space.y - editor );
     if( status_->clean() )
     {
         ImGui::TextColored( theme.accent, "Working tree clean" );
@@ -487,7 +509,7 @@ void_t orbit::changes_panel::draw_files( orbit::theme_in_t theme )
     if( ImGui::BeginChild( "File diff", { 0, remaining }, ImGuiChildFlags_Borders ) )
     {
         read_selection();
-        draw_diff( theme );
+        draw_diff( theme, pretty );
     }
     ImGui::EndChild();
     ImGui::PopStyleVar();
@@ -497,7 +519,7 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
 {
     auto & message = drafts_[ root_ ];
     ImGui::Separator();
-    ImGui::TextUnformatted( "Commit message" );
+    draw_selection( theme );
 
     // Working tree checks take priority. Staged checks only control Unstage.
     bool_t const stage = !worktree_.marked.empty();
@@ -505,7 +527,7 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
     auto const label = ( stage ? "Stage (" : "Commit (" ) + motor::to_string( count ) + ")";
     constexpr float_t gap = 2.f;
     constexpr float_t arrow_width = 32.f;
-    constexpr float_t height = 62.f;
+    constexpr float_t height = message_height;
     auto const & style = ImGui::GetStyle();
     float_t const button_width =
         std::max( ImGui::CalcTextSize( "Commit (00)" ).x, ImGui::CalcTextSize( label.c_str() ).x ) +
@@ -553,7 +575,7 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
     }
 }
 
-void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme )
+void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme, bool_ref_t pretty )
 {
     if( selected_path_.empty() )
     {
@@ -563,20 +585,6 @@ void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme )
         ImGui::PopStyleColor();
         return;
     }
-
-    ImGui::TextColored(
-        change_color( theme, selected_kind_ ), "%s", change_label( selected_kind_ ) );
-    float_t const button_width =
-        ImGui::CalcTextSize( "Copy diff" ).x + 2.f * ImGui::GetStyle().FramePadding.x;
-    ImGui::SameLine();
-    ImGui::SetCursorPosX(
-        ImGui::GetCursorPosX() + std::max( 0.f, ImGui::GetContentRegionAvail().x - button_width ) );
-    ImGui::BeginDisabled( !preview_.error.empty() || preview_.text.empty() );
-    if( ImGui::SmallButton( "Copy diff" ) ) ImGui::SetClipboardText( preview_.text.c_str() );
-    ImGui::EndDisabled();
-    ImGui::TextUnformatted( selected_path_.c_str() );
-    if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "%s", selected_path_.c_str() );
-    ImGui::Separator();
 
     if( !preview_.error.empty() )
     {
@@ -591,20 +599,11 @@ void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme )
         return;
     }
 
-    if( reset_scroll_ )
-    {
-        ImGui::SetNextWindowScroll( { 0, 0 } );
-        reset_scroll_ = false;
-    }
-    if( ImGui::BeginChild(
-            "Patch", {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar ) )
-    {
-        preview_.draw( theme );
-    }
-    ImGui::EndChild();
+    preview_.draw_patch( theme, pretty, "Patch", selected_path_.c_str(),
+        change_color( theme, selected_kind_ ), change_label( selected_kind_ ) );
 }
 
-bool_t orbit::changes_panel::draw( orbit::theme_in_t theme )
+bool_t orbit::changes_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty )
 {
     if( finish() ) return true;
 
@@ -630,7 +629,7 @@ bool_t orbit::changes_panel::draw( orbit::theme_in_t theme )
     }
 
     ImGui::BeginDisabled( busy() );
-    draw_files( theme );
+    draw_files( theme, pretty );
     draw_editor( theme );
     ImGui::EndDisabled();
     return false;

@@ -69,6 +69,7 @@ class workspace
         std::make_unique< orbit::core::status_loader_t >();
     std::array< char_t, 128 > filter_{};
     orbit::theme_t theme_;
+    bool_t pretty_diff_ = true;
     bool_t theme_saved_ = true;
     bool_t configured_ = false;
     bool_t show_github_ = false;

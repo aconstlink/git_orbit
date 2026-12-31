@@ -1,7 +1,7 @@
 #pragma once
 
 #include <panel_reader.hpp>
-#include <text_preview.h>
+#include <patch_preview.h>
 #include <theme.h>
 
 #include <orbit/core/changes.h>
@@ -33,7 +33,7 @@ class changes_panel
     }
 
     // Return true after a write so the workspace can reload status.
-    bool_t draw( orbit::theme_in_t theme );
+    bool_t draw( orbit::theme_in_t theme, bool_ref_t pretty );
 
   private:
 
@@ -50,11 +50,6 @@ class changes_panel
         std::size_t anchor = std::string_view::npos;
     };
 
-    struct patch : orbit::text_preview_t
-    {
-        motor::string_t error;
-    };
-
     void_t start( action const operation );
     bool_t finish();
     void_t invalidate_diff();
@@ -63,10 +58,10 @@ class changes_panel
         bool_t const staged, std::size_t const row, bool_t const range, bool_t const checked );
     void_t draw_group( orbit::theme_in_t theme, bool_t const staged );
     void_t draw_selection( orbit::theme_in_t theme );
-    void_t draw_files( orbit::theme_in_t theme );
+    void_t draw_files( orbit::theme_in_t theme, bool_ref_t pretty );
     void_t draw_rows( orbit::theme_in_t theme, float_t const height );
     void_t draw_editor( orbit::theme_in_t theme );
-    void_t draw_diff( orbit::theme_in_t theme );
+    void_t draw_diff( orbit::theme_in_t theme, bool_ref_t pretty );
 
     orbit::core::path_t root_;
     std::shared_ptr< orbit::core::status_t const > status_;
@@ -80,11 +75,10 @@ class changes_panel
     selection staged_;
     selection worktree_;
     bool_t show_diff_ = true;
-    bool_t reset_scroll_ = true;
     orbit::core::change_kind selected_kind_ = orbit::core::change_kind::staged;
     motor::string_t selected_path_;
-    patch preview_;
-    orbit::panel_reader< patch > reading_;
+    orbit::patch_preview_t preview_;
+    orbit::panel_reader< orbit::patch_preview_t > reading_;
 };
 motor_typedef( changes_panel );
 } // namespace orbit
