@@ -13,7 +13,6 @@ using namespace motor::core::types;
 // roles across its panels so that Git states keep the same meaning everywhere.
 struct theme
 {
-    static constexpr float_t typography_button_width = 44.f;
     orbit::typography_t fonts;
     orbit::theme_mode mode = orbit::theme_mode::dark;
     ImVec4 accent;

@@ -25,7 +25,7 @@ add_subdirectory( lib/orbit/core )
 if( GIT_ORBIT_BUILD_APP )
     add_executable( git_orbit
         src/main.cpp
-        src/workspace.cpp src/workspace.h
+        src/workspace.cpp src/workspace.h src/navigation.cpp
         src/theme.cpp src/theme.h
         src/typography.cpp src/typography.h
         src/theme_preference.cpp src/theme_preference.h src/preferences.hpp

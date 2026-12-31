@@ -9,6 +9,7 @@ using namespace motor::core::types;
 
 constexpr char_cptr_t theme_file = "theme.txt";
 constexpr char_cptr_t typography_file = "typography.txt";
+constexpr char_cptr_t navigation_file = "navigation.txt";
 
 bool_t preference_is( char_cptr_t const name, std::string_view const expected )
 {
@@ -44,4 +45,14 @@ bool_t orbit::save_typography_preference( orbit::typography_mode const mode )
 {
     return orbit::preferences::write(
         typography_file, mode == orbit::typography_mode::classic ? "classic\n" : "modern\n" );
+}
+
+bool_t orbit::load_navigation_collapsed()
+{
+    return preference_is( navigation_file, "collapsed" );
+}
+
+bool_t orbit::save_navigation_collapsed( bool_t const collapsed )
+{
+    return orbit::preferences::write( navigation_file, collapsed ? "collapsed\n" : "expanded\n" );
 }

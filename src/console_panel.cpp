@@ -13,19 +13,32 @@ float_t panel_height( float_t const preferred )
 {
     return std::clamp( preferred, 152.f, std::max( 152.f, ImGui::GetIO().DisplaySize.y * 0.60f ) );
 }
+} // namespace
 
-std::string_view last_line( std::string_view text )
+void_t orbit::console_panel::toggle()
 {
+    expanded_ = !expanded_;
+    focus_ = expanded_;
+}
+
+void_t orbit::console_panel::focus()
+{
+    expanded_ = true;
+    focus_ = true;
+}
+
+std::string_view orbit::console_panel::last_entry() const
+{
+    std::string_view text = terminal_.text();
     while( !text.empty() && ( text.back() == '\n' || text.back() == '\r' ) )
         text.remove_suffix( 1 );
     auto const split = text.find_last_of( "\r\n" );
     return split == text.npos ? text : text.substr( split + 1 );
 }
-} // namespace
 
 float_t orbit::console_panel::height() const
 {
-    return expanded_ ? panel_height( preferred_height_ ) : 36.f;
+    return expanded_ ? panel_height( preferred_height_ ) : 0.f;
 }
 
 int_t orbit::console_panel::history_callback( ImGuiInputTextCallbackData * const data )
@@ -57,54 +70,70 @@ void_t orbit::console_panel::draw_header( orbit::theme_in_t theme )
     auto const pos = ImGui::GetCursorScreenPos();
     float_t const width = ImGui::GetContentRegionAvail().x;
     ImGui::InvisibleButton( "##resize", { width, 6 } );
-    bool_t const dragging = expanded_ && ImGui::IsItemActive();
-    bool_t const highlight = expanded_ && ( dragging || ImGui::IsItemHovered() );
+    bool_t const dragging = ImGui::IsItemActive();
+    bool_t const highlight = dragging || ImGui::IsItemHovered();
     if( highlight ) ImGui::SetMouseCursor( ImGuiMouseCursor_ResizeNS );
     if( dragging ) preferred_height_ = panel_height( height() - ImGui::GetIO().MouseDelta.y );
     ImGui::GetWindowDrawList()->AddLine( { pos.x, pos.y + 2 }, { pos.x + width, pos.y + 2 },
         ImGui::GetColorU32(
             highlight ? theme.accent : ImGui::GetStyleColorVec4( ImGuiCol_Separator ) ) );
 
-    if( ImGui::Button( "Console" ) )
+    auto const & style = ImGui::GetStyle();
+    float_t const right = ImGui::GetCursorPosX() + width;
+    float_t const close_width = ImGui::CalcTextSize( "Close" ).x + 2.f * style.FramePadding.x;
+    float_t const cancel_width = ImGui::CalcTextSize( "Cancel" ).x + 2.f * style.FramePadding.x;
+    float_t const compact_width = close_width + cancel_width + ImGui::CalcTextSize( "..." ).x +
+                                  2.f * ( style.FramePadding.x + style.ItemSpacing.x );
+    if( width > compact_width + 90.f )
     {
-        expanded_ = !expanded_;
-        focus_ = expanded_;
-    }
-    if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "Toggle console   /   Ctrl+L to focus" );
-    if( busy() )
-    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::PushFont( theme.fonts.strong(), 0.f );
+        ImGui::TextUnformatted( "Console" );
+        ImGui::PopFont();
         ImGui::SameLine();
+    }
+    if( busy() && width >= compact_width )
+    {
         if( ImGui::Button( "Cancel" ) ) terminal_.cancel();
+        ImGui::SameLine();
     }
 
-    if( !expanded_ )
+    float_t const controls_width = ImGui::GetContentRegionAvail().x - close_width;
+    float_t const tools_width = ImGui::CalcTextSize( "Follow" ).x + ImGui::GetFrameHeight() +
+                                style.ItemInnerSpacing.x + ImGui::CalcTextSize( "Copy all" ).x +
+                                ImGui::CalcTextSize( "Clear" ).x + 4.f * style.FramePadding.x +
+                                3.f * style.ItemSpacing.x;
+    if( controls_width < tools_width )
     {
-        auto const tail = last_line( terminal_.text() );
-        ImGui::SameLine();
-        ImGui::PushStyleColor( ImGuiCol_Text, theme.muted );
-        if( tail.empty() )
-            ImGui::TextUnformatted( "Ctrl+L to enter a Git command" );
-        else
+        if( ImGui::Button( "..." ) ) ImGui::OpenPopup( "Console actions" );
+        ImGui::SetItemTooltip( "Console actions" );
+        if( ImGui::BeginPopup( "Console actions" ) )
         {
-            ImGui::PushFont( theme.fonts.code(), 0.f );
-            ImGui::TextUnformatted( tail.data(), tail.data() + tail.size() );
-            ImGui::PopFont();
+            if( busy() && width < compact_width && ImGui::MenuItem( "Cancel" ) ) terminal_.cancel();
+            ImGui::MenuItem( "Follow", nullptr, &follow_ );
+            if( ImGui::MenuItem( "Copy all" ) ) ImGui::SetClipboardText( terminal_.text().c_str() );
+            if( ImGui::MenuItem( "Clear" ) ) terminal_.clear();
+            ImGui::EndPopup();
         }
-        ImGui::PopStyleColor();
-        return;
+    }
+    else
+    {
+        ImGui::Checkbox( "Follow", &follow_ );
+        ImGui::SameLine();
+        if( ImGui::Button( "Copy all" ) ) ImGui::SetClipboardText( terminal_.text().c_str() );
+        ImGui::SameLine();
+        if( ImGui::Button( "Clear" ) ) terminal_.clear();
+        constexpr char_cptr_t hint = "Ctrl+L   focus      Up / Down   history";
+        if( controls_width > tools_width + ImGui::CalcTextSize( hint ).x + style.ItemSpacing.x )
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled( "%s", hint );
+        }
     }
 
     ImGui::SameLine();
-    ImGui::Checkbox( "Follow", &follow_ );
-    ImGui::SameLine();
-    if( ImGui::Button( "Copy all" ) ) ImGui::SetClipboardText( terminal_.text().c_str() );
-    ImGui::SameLine();
-    if( ImGui::Button( "Clear" ) ) terminal_.clear();
-    if( width > 630.f )
-    {
-        ImGui::SameLine();
-        ImGui::TextDisabled( "Ctrl+L   focus      Up / Down   history" );
-    }
+    ImGui::SetCursorPosX( right - close_width );
+    if( ImGui::Button( "Close" ) ) toggle();
 }
 
 void_t orbit::console_panel::draw_output( orbit::theme_in_t theme )
@@ -144,11 +173,16 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
         ++input_id_;
     }
 
+    float_t const available = ImGui::GetContentRegionAvail().x;
+    float_t const run_width =
+        available < 240.f ? ImGui::CalcTextSize( "Run" ).x + 2.f * ImGui::GetStyle().FramePadding.x
+                          : 64.f;
+    float_t const spacing = ImGui::GetStyle().ItemSpacing.x;
     ImGui::PushFont( theme.fonts.code(), 0.f );
     motor::string_t const prompt = repo->name + "  [" + repo->branch + "]  >";
     auto const pos = ImGui::GetCursorScreenPos();
-    float_t const width = std::min(
-        ImGui::CalcTextSize( prompt.c_str() ).x, ImGui::GetContentRegionAvail().x * 0.38f );
+    float_t const width = std::min( { ImGui::CalcTextSize( prompt.c_str() ).x, available * 0.38f,
+        std::max( 1.f, available - run_width - 2.f * spacing - 80.f ) } );
     float_t const bottom = pos.y + ImGui::GetFrameHeight();
     ImGui::Dummy( { width, ImGui::GetFrameHeight() } );
     ImGui::PushClipRect( pos, { pos.x + width, bottom }, true );
@@ -160,7 +194,8 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
 
     bool_t const can_run = allow_submit && !busy();
     ImGui::PushID( input_id_ );
-    ImGui::SetNextItemWidth( std::max( 60.f, ImGui::GetContentRegionAvail().x - 70.f ) );
+    ImGui::SetNextItemWidth(
+        std::max( 1.f, ImGui::GetContentRegionAvail().x - run_width - spacing ) );
     if( focus_ )
     {
         ImGui::SetKeyboardFocusHere();
@@ -176,7 +211,7 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
     ImGui::PopFont();
     ImGui::SameLine();
     ImGui::BeginDisabled( !can_run || !input_[ 0 ] );
-    bool_t const run = ImGui::Button( "Run", { 64, 0 } );
+    bool_t const run = ImGui::Button( "Run", { run_width, 0 } );
     ImGui::EndDisabled();
     if( ( enter || run ) && can_run && input_[ 0 ] )
     {
@@ -192,14 +227,8 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
 void_t orbit::console_panel::draw( orbit::theme_in_t theme,
     orbit::core::repository_t const * const repo, bool_t const allow_submit )
 {
-    // Layout was reserved before the workspace was drawn. Resize on the next frame.
-    bool_t const show_body = expanded_;
+    if( !expanded_ ) return;
     float_t const space = height();
-    if( ImGui::Shortcut( ImGuiMod_Ctrl | ImGuiKey_L ) )
-    {
-        expanded_ = true;
-        focus_ = true;
-    }
 
     ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 8, 0 } );
     ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 6, 4 } );
@@ -208,7 +237,7 @@ void_t orbit::console_panel::draw( orbit::theme_in_t theme,
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse ) )
     {
         draw_header( theme );
-        if( show_body && expanded_ )
+        if( expanded_ )
         {
             ImGui::PushFont( theme.fonts.code(), 0.f );
             draw_output( theme );

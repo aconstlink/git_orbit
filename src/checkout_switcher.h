@@ -37,6 +37,7 @@ class checkout_switcher
     {
         return trail_.empty();
     }
+    orbit::checkout_switcher::action actions_menu();
     orbit::checkout_switcher::action draw( orbit::theme_in_t theme, float_t const width );
 
   private:

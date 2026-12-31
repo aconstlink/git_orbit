@@ -61,165 +61,6 @@ bool_t favorite_button( orbit::theme_in_t theme, bool_t const pinned )
     return clicked;
 }
 
-// Simple geometry keeps both icons independent of the current font.
-void_t draw_theme_icon( ImVec2 const center, bool_t const sun )
-{
-    auto * draw = ImGui::GetWindowDrawList();
-    auto const color = ImGui::GetColorU32( ImGuiCol_Text );
-    if( sun )
-    {
-        draw->AddCircle( center, 3.5f, color, 16, 1.5f );
-        for( int_t i = 0; i < 8; ++i )
-        {
-            float_t const a = i * 0.78539816f;
-            float_t const x = std::cos( a );
-            float_t const y = std::sin( a );
-            draw->AddLine( { center.x + 5.5f * x, center.y + 5.5f * y },
-                { center.x + 7.5f * x, center.y + 7.5f * y }, color, 1.5f );
-        }
-        return;
-    }
-
-    // Follow the outer arc clockwise and return along the crescent's inner edge.
-    draw->PathArcTo( center, 7.f, 0.35f, 4.36f, 20 );
-    draw->PathArcTo( { center.x + 3.f, center.y - 3.f }, 6.5f, 3.65f, 1.08f, 16 );
-    draw->PathFillConcave( color );
-}
-
-constexpr float_t theme_button_width = 80.f;
-constexpr float_t theme_switch_width = theme_button_width * 2.f + 8.f;
-
-bool_t draw_theme_switch( orbit::theme_in_t theme, bool_t const saved )
-{
-    auto const pos = ImGui::GetCursorScreenPos();
-    float_t const height = ImGui::GetFrameHeight();
-    ImGui::GetWindowDrawList()->AddRectFilled( pos, { pos.x + theme_switch_width, pos.y + height },
-        ImGui::GetColorU32( ImGuiCol_FrameBg ), 9.f );
-    ImGui::BeginGroup();
-    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 8, 4 } );
-    ImGui::PushStyleVar( ImGuiStyleVar_ButtonTextAlign, { 0.9f, 0.5f } );
-    bool_t changed = false;
-    for( auto const mode : { orbit::theme_mode::light, orbit::theme_mode::dark } )
-    {
-        bool_t const active = mode == theme.mode;
-        bool_t const light = mode == orbit::theme_mode::light;
-        float_t const offset = light ? 3.f : theme_button_width + 5.f;
-        ImGui::SetCursorScreenPos( { pos.x + offset, pos.y + 3.f } );
-        if( active )
-            theme.push_action();
-        else
-            ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
-
-        if( ImGui::Button( light ? "Light" : "Dark", { theme_button_width, height - 6.f } ) &&
-            !active )
-            changed = true;
-        auto const start = ImGui::GetItemRectMin();
-        draw_theme_icon( { start.x + 15.f, pos.y + height * 0.5f }, light );
-        if( active )
-            orbit::theme::pop_action();
-        else
-            ImGui::PopStyleColor();
-    }
-    ImGui::PopStyleVar( 2 );
-    ImGui::EndGroup();
-    if( ImGui::IsItemHovered() )
-        ImGui::SetTooltip(
-            saved ? "Switch theme" : "Theme changed for this session. Could not save preference." );
-    return changed;
-}
-
-// The navigation glyphs use logical coordinates like the toolbar and the diff toggle.
-void_t draw_view_icon( orbit::local_view const view, ImVec2 const center, ImU32 const color )
-{
-    auto * draw = ImGui::GetWindowDrawList();
-    auto const point = [ center ]( float_t const x, float_t const y )
-    {
-        return ImVec2( center.x + x, center.y + y );
-    };
-    constexpr float_t stroke = 1.8f;
-    switch( view )
-    {
-    case orbit::local_view::repositories:
-        // Bound notebook with a ribbon bookmark.
-        draw->AddRect( point( -8, -10 ), point( 8, 10 ), color, 2.f, stroke );
-        draw->AddLine( point( -8, 5 ), point( 8, 5 ), color, stroke );
-        draw->AddLine( point( -4, -10 ), point( -4, 5 ), color, stroke );
-        draw->PathLineTo( point( 0, 5 ) );
-        draw->PathLineTo( point( 0, 11 ) );
-        draw->PathLineTo( point( 2, 9 ) );
-        draw->PathLineTo( point( 4, 11 ) );
-        draw->PathLineTo( point( 4, 5 ) );
-        draw->PathStroke( color, stroke );
-        break;
-    case orbit::local_view::changes:
-        draw->AddRect( point( -8, -10 ), point( 8, 10 ), color, 3.f, stroke );
-        draw->AddLine( point( -4, -4 ), point( 4, -4 ), color, stroke );
-        draw->AddLine( point( 0, -8 ), point( 0, 0 ), color, stroke );
-        draw->AddLine( point( -4, 5 ), point( 4, 5 ), color, stroke );
-        break;
-    case orbit::local_view::history:
-        draw->PathArcTo( center, 9.5f, -2.94f, 2.45f, 32 );
-        draw->PathStroke( color, stroke );
-        draw->PathLineTo( point( -10, -8 ) );
-        draw->PathLineTo( point( -10, -1 ) );
-        draw->PathLineTo( point( -3, -1 ) );
-        draw->PathStroke( color, stroke );
-        draw->PathLineTo( point( 0, -5 ) );
-        draw->PathLineTo( center );
-        draw->PathLineTo( point( 4, 3 ) );
-        draw->PathStroke( color, stroke );
-        break;
-    case orbit::local_view::files:
-        draw->PathLineTo( point( -10, 8 ) );
-        draw->PathLineTo( point( -10, -8 ) );
-        draw->PathLineTo( point( -3, -8 ) );
-        draw->PathLineTo( point( 0, -5 ) );
-        draw->PathLineTo( point( 10, -5 ) );
-        draw->PathLineTo( point( 10, 8 ) );
-        draw->PathStroke( color, stroke, ImDrawFlags_Closed );
-        draw->AddLine( point( -10, -1 ), point( 10, -1 ), color, stroke );
-        break;
-    }
-}
-
-// Orbital mark in the application toolbar.
-void_t draw_planet( ImVec2 const center, float_t const r )
-{
-    auto * draw = ImGui::GetWindowDrawList();
-    float_t const tilt = -0.38f;
-
-    auto const point = [ & ]( float_t const a )
-    {
-        float_t const x = 1.86f * r * std::cos( a );
-        float_t const y = 0.46f * r * std::sin( a );
-        return ImVec2( center.x + x * std::cos( tilt ) - y * std::sin( tilt ),
-            center.y + x * std::sin( tilt ) + y * std::cos( tilt ) );
-    };
-
-    auto const ring = [ & ]( float_t const start, ImU32 const color )
-    {
-        for( int_t i = 0; i <= 48; ++i )
-        {
-            draw->PathLineTo( point( start + 3.141593f * i / 48 ) );
-        }
-
-        draw->PathStroke( color, std::max( 1.5f, r / 28.0f ) );
-    };
-
-    ring( 3.141593f, IM_COL32( 97, 158, 181, 255 ) );
-    draw->AddCircleFilled( center, r, IM_COL32( 65, 78, 157, 255 ), 64 );
-    for( int_t i = 1; i <= 24; ++i )
-    {
-        float_t const f = i / 24.f;
-        draw->AddCircleFilled( { center.x - r * f * 0.41f, center.y - r * f * 0.50f },
-            r * ( 1.f - 0.65f * f ), IM_COL32( 65 + i * 2, 78 + i * 6, 157 + i * 2, 255 ), 64 );
-    }
-
-    ring( 0, IM_COL32( 160, 239, 222, 255 ) );
-    draw->AddCircleFilled(
-        point( 2.42f ), std::max( 2.f, 0.074f * r ), IM_COL32( 255, 209, 127, 255 ) );
-}
-
 } // namespace
 
 orbit::workspace::workspace( orbit::core::path_in_t root )
@@ -256,7 +97,7 @@ void_t orbit::workspace::refresh()
     if( found == repos.end() )
     {
         select_repository( {} );
-        navigate( orbit::local_view::repositories );
+        if( view_ != orbit::local_view::repositories ) navigate( orbit::local_view::repositories );
         return;
     }
     select_repository( *found );
@@ -288,6 +129,8 @@ void_t orbit::workspace::navigate( orbit::local_view const next )
     history_.dismiss_pull();
     if( push_.active() ) push_.close();
     if( view_ != orbit::local_view::repositories ) last_detail_ = view_;
+    if( show_github_ ) github_->clear_input();
+    show_github_ = false;
     view_ = next;
 }
 
@@ -299,58 +142,6 @@ orbit::local_view orbit::workspace::visible_view() const noexcept
         ( changes_.can_skip() || history_.has_pull_result() ) )
         return orbit::local_view::history;
     return view_;
-}
-
-void_t orbit::workspace::draw_navigation()
-{
-    bool_t const locked = busy();
-    ImGui::BeginDisabled( locked );
-    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 6, 8 } );
-    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 0, 6 } );
-    if( ImGui::BeginChild( "View navigation", { 52, 0 }, ImGuiChildFlags_AlwaysUseWindowPadding,
-            ImGuiWindowFlags_NoScrollbar ) )
-    {
-        auto const button = [ this, locked ]( orbit::local_view const view, char_cptr_t const id,
-                                char_cptr_t const hint, ImGuiKey const key )
-        {
-            bool_t const selected = view == visible_view() && !push_.active();
-            ImGui::PushStyleColor( ImGuiCol_Button,
-                selected ? ImGui::GetStyleColorVec4( ImGuiCol_Header ) : ImVec4( 0, 0, 0, 0 ) );
-            ImGui::PushStyleColor(
-                ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4( ImGuiCol_HeaderHovered ) );
-            bool_t const clicked = ImGui::Button( id, { 40, 40 } );
-            ImGui::PopStyleColor( 2 );
-            ImGui::SetItemTooltip( "%s", hint );
-            if( !locked && !checkout_.empty() &&
-                ( clicked || ImGui::Shortcut( ImGuiMod_Ctrl | key, ImGuiInputFlags_RouteGlobal ) ) )
-            {
-                navigate( view );
-                // An explicit choice also wins while the status read is in flight.
-                keep_changes_open_ = view == orbit::local_view::changes &&
-                                     ( !changes_.loaded() || changes_.can_skip() );
-            }
-
-            auto const p = ImGui::GetItemRectMin();
-            auto const color = ImGui::GetColorU32( selected ? theme_.accent
-                                                   : ImGui::IsItemHovered()
-                                                       ? ImGui::GetStyleColorVec4( ImGuiCol_Text )
-                                                       : theme_.muted );
-            if( selected )
-                ImGui::GetWindowDrawList()->AddRectFilled(
-                    { p.x - 6, p.y + 9 }, { p.x - 3, p.y + 31 }, color, 1.5f );
-            draw_view_icon( view, { p.x + 20, p.y + 20 }, color );
-        };
-        button( orbit::local_view::repositories, "##Repositories", "Repositories   Ctrl+0",
-            ImGuiKey_0 );
-        ImGui::BeginDisabled( checkout_.empty() );
-        button( orbit::local_view::changes, "##Changes", "Changes   Ctrl+1", ImGuiKey_1 );
-        button( orbit::local_view::history, "##History", "History   Ctrl+2", ImGuiKey_2 );
-        button( orbit::local_view::files, "##Files", "Files   Ctrl+3", ImGuiKey_3 );
-        ImGui::EndDisabled();
-    }
-    ImGui::EndChild();
-    ImGui::PopStyleVar( 2 );
-    ImGui::EndDisabled();
 }
 
 void_t orbit::workspace::draw_list()
@@ -494,33 +285,24 @@ void_t orbit::workspace::draw_details( orbit::scene_renderer_in_t render )
     }
 }
 
-void_t orbit::workspace::draw_local( orbit::scene_renderer_in_t render )
-{
-    ImGui::GetStyle().ChildRounding = 9;
-    draw_navigation();
-    ImGui::SameLine();
-    // Each view gets the entire remaining area and its own scroll position.
-    bool_t const compact = ImGui::GetContentRegionAvail().x < 340.f;
-    ImGui::PushID( int_t( visible_view() ) );
-    if( compact ) ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 8, 10 } );
-    if( ImGui::BeginChild( "Selection", {}, ImGuiChildFlags_AlwaysUseWindowPadding ) )
-    {
-        if( view_ == orbit::local_view::repositories )
-            draw_list();
-        else
-        {
-            ImGui::BeginDisabled( console_->busy() );
-            draw_details( render );
-            ImGui::EndDisabled();
-        }
-    }
-    ImGui::EndChild();
-    if( compact ) ImGui::PopStyleVar();
-    ImGui::PopID();
-}
-
 void_t orbit::workspace::draw_content( orbit::scene_renderer_in_t render )
 {
+    if( view_ != orbit::local_view::repositories )
+    {
+        ImGui::BeginDisabled( console_->busy() );
+        draw_details( render );
+        ImGui::EndDisabled();
+        return;
+    }
+
+    ImGui::BeginDisabled( busy() );
+    ImGui::SetNextItemWidth( std::max( 50.f, ImGui::GetContentRegionAvail().x - 100.f ) );
+    bool_t const enter = ImGui::InputTextWithHint( "##folder", "Repository folder", folder_.data(),
+        folder_.size(), ImGuiInputTextFlags_EnterReturnsTrue );
+    ImGui::SameLine();
+    if( ImGui::Button( "Scan", { 90, 0 } ) || enter ) refresh();
+    ImGui::EndDisabled();
+
     if( show_github_ )
     {
         auto const path = github_->draw( theme_, scan_ );
@@ -532,13 +314,12 @@ void_t orbit::workspace::draw_content( orbit::scene_renderer_in_t render )
             {
                 filter_.fill( 0 );
                 select_repository( *repo );
-                if( view_ == orbit::local_view::repositories ) navigate( last_detail_ );
-                show_github_ = false;
+                navigate( last_detail_ );
             }
         }
     }
     else
-        draw_local( render );
+        draw_list();
 }
 
 void_t orbit::workspace::command_finished( orbit::core::path_in_t path )
@@ -599,102 +380,54 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
         configured_ = true;
     }
 
-    bool_t switch_theme = false;
-    auto typography = theme_.fonts.mode;
     auto const size = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos( { 0, 0 } );
     ImGui::SetNextWindowSize( size );
     ImGui::PushFont( theme_.fonts.body(), 16.f );
-    if( ImGui::Begin( "gitOrbit", nullptr,
-            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus ) )
+    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 0, 0 } );
+    bool_t const visible = ImGui::Begin( "gitOrbit", nullptr,
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+            ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse );
+    ImGui::PopStyleVar();
+    if( visible )
     {
-        auto const start = ImGui::GetCursorScreenPos();
-        draw_planet( { start.x + 20, start.y + 17 }, 11 );
-        ImGui::SetCursorPosX( ImGui::GetCursorPosX() + 48 );
-        ImGui::PushFont( theme_.fonts.strong(), 23.f );
-        ImGui::TextColored( theme_.accent, "gitOrbit" );
-        ImGui::PopFont();
-        ImGui::BeginDisabled( busy() );
-        if( size.x >= 400 ) ImGui::SameLine( 172 );
-        auto const view_button = [ this ]( char_cptr_t const label, bool_t const github )
+        auto const width = draw_header( size.x );
+        // On very small windows the labels overlay the content, leaving the
+        // width of the file list and its action buttons unchanged.
+        ImGui::SetCursorPos( { size.x < overlay_threshold ? rail_width : width, header_height } );
+        if( ImGui::BeginChild( "Workspace", {}, ImGuiChildFlags_None,
+                ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar |
+                    ImGuiWindowFlags_NoScrollWithMouse ) )
         {
-            bool_t const selected = show_github_ == github;
-            if( selected ) theme_.push_action();
-            if( ImGui::Button( label, { 85, 0 } ) && !selected )
+            auto const space = ImGui::GetContentRegionAvail();
+            float_t const height = std::max( 1.f, space.y - console_->height() );
+            // Each view keeps its own scroll position when the sidebar or console moves.
+            ImGui::PushID( push_.active() ? -1 : int_t( visible_view() ) );
+            ImGui::PushStyleVar(
+                ImGuiStyleVar_WindowPadding, space.x < 400.f ? ImVec2( 8, 10 ) : ImVec2( 16, 14 ) );
+            bool_t const show = ImGui::BeginChild(
+                "Selection", { 0, height }, ImGuiChildFlags_AlwaysUseWindowPadding );
+            ImGui::PopStyleVar();
+            if( show )
             {
-                github_->clear_input();
-                show_github_ = github;
+                ImGui::PushStyleVar( ImGuiStyleVar_ChildRounding, 8.f );
+                draw_content( render );
+                ImGui::PopStyleVar();
             }
-            if( selected ) orbit::theme::pop_action();
-        };
-        view_button( "Local", false );
-        ImGui::SameLine();
-        view_button( "GitHub", true );
-        if( size.x >= 840 ) ImGui::SameLine( 380 );
-        float_t const width = ImGui::GetContentRegionAvail().x;
-        float_t const reserved = theme_switch_width + orbit::theme::typography_button_width +
-                                 2.f * ImGui::GetStyle().ItemSpacing.x;
-        bool_t const inline_switch = width >= reserved + 200.f;
-        float_t const available = width - ( inline_switch ? reserved : 0.f );
-        if( show_github_ || view_ == orbit::local_view::repositories || checkout_.empty() )
-        {
-            ImGui::SetNextItemWidth( std::max( 50.f, available - 100.f ) );
-            bool_t const enter = ImGui::InputTextWithHint( "##folder", "Repository folder",
-                folder_.data(), folder_.size(), ImGuiInputTextFlags_EnterReturnsTrue );
-            ImGui::SameLine();
-            if( ImGui::Button( "Scan", { 90, 0 } ) || enter ) refresh();
-        }
-        else
-        {
-            ImGui::BeginDisabled( console_->busy() );
-            auto const action = checkout_.draw( theme_, available );
-            ImGui::EndDisabled();
-            if( action == orbit::checkout_switcher::action::switched )
+            ImGui::EndChild();
+            ImGui::PopID();
+
+            if( console_->expanded() )
             {
-                keep_changes_open_ = false;
-                navigate( orbit::local_view::changes );
-                load_checkout();
+                ImGui::SetCursorPosY( height );
+                console_->draw( theme_, show_github_ ? nullptr : checkout_.current(), !busy() );
             }
-            else if( action == orbit::checkout_switcher::action::refresh )
-                load_checkout();
-            else if( action == orbit::checkout_switcher::action::push )
-                push_.open( checkout_.current()->path );
-        }
-        ImGui::EndDisabled();
-
-        if( inline_switch ) ImGui::SameLine();
-        switch_theme = draw_theme_switch( theme_, theme_saved_ );
-        ImGui::SameLine();
-        typography = theme_.draw_typography( typography_saved_ );
-        ImGui::Spacing();
-
-        float_t const height =
-            ImGui::GetContentRegionAvail().y - console_->height() - ImGui::GetStyle().ItemSpacing.y;
-        if( ImGui::BeginChild( "Workspace", { 0, std::max( 70.f, height ) }, ImGuiChildFlags_None,
-                ImGuiWindowFlags_NoBackground ) )
-        {
-            draw_content( render );
         }
         ImGui::EndChild();
-
-        auto const * const current = show_github_ ? nullptr : checkout_.current();
-        console_->draw( theme_, current, !busy() );
+        ImGui::SetCursorPos( { 0, header_height } );
+        bool_t const settings = draw_navigation( width );
+        draw_settings( width, settings );
     }
     ImGui::End();
     ImGui::PopFont();
-
-    // Apply preferences between frames so measuring and drawing use the same fonts.
-    if( typography != theme_.fonts.mode )
-    {
-        theme_.fonts.mode = typography;
-        typography_saved_ = orbit::save_typography_preference( typography );
-    }
-    if( switch_theme )
-    {
-        auto const next = theme_.mode == orbit::theme_mode::light ? orbit::theme_mode::dark
-                                                                  : orbit::theme_mode::light;
-        theme_.apply( next );
-        theme_saved_ = orbit::save_theme_preference( next );
-    }
 }

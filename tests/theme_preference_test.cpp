@@ -31,13 +31,14 @@ void_t exercise( orbit::core::path_in_t root )
     auto const config = root / u8"local \u00fc";
     auto const file = config / "gitOrbit" / "theme.txt";
     auto const typography = config / "gitOrbit" / "typography.txt";
+    auto const navigation = config / "gitOrbit" / "navigation.txt";
 #if !defined( _WIN32 )
     check( setenv( "HOME", root.c_str(), 1 ) == 0, "Cannot isolate HOME" );
 #endif
     set_config_home( config );
     check( orbit::load_theme_preference() == orbit::theme_mode::dark &&
                orbit::load_typography_preference() == orbit::typography_mode::modern &&
-               !motor::filesystem::exists( config ),
+               !orbit::load_navigation_collapsed() && !motor::filesystem::exists( config ),
         "Loading missing settings must be read-only" );
 
     check( orbit::save_theme_preference( orbit::theme_mode::light ) &&
@@ -52,6 +53,10 @@ void_t exercise( orbit::core::path_in_t root )
                orbit::load_typography_preference() == orbit::typography_mode::classic &&
                orbit::load_theme_preference() == orbit::theme_mode::light,
         "Classic typography preserves the light theme" );
+    check( orbit::save_navigation_collapsed( true ) && orbit::load_navigation_collapsed() &&
+               orbit::load_theme_preference() == orbit::theme_mode::light &&
+               orbit::load_typography_preference() == orbit::typography_mode::classic,
+        "Collapsing navigation preserves color and typography" );
     check( orbit::save_theme_preference( orbit::theme_mode::dark ) &&
                orbit::load_theme_preference() == orbit::theme_mode::dark &&
                orbit::load_typography_preference() == orbit::typography_mode::classic,
@@ -59,6 +64,13 @@ void_t exercise( orbit::core::path_in_t root )
     check( orbit::save_typography_preference( orbit::typography_mode::modern ) &&
                orbit::load_typography_preference() == orbit::typography_mode::modern,
         "Switch back to modern typography" );
+    check( orbit::load_navigation_collapsed(), "Appearance changes preserve navigation" );
+    check( orbit::save_navigation_collapsed( false ) && !orbit::load_navigation_collapsed(),
+        "Expand the navigation again" );
+    std::ofstream( navigation, std::ios::binary ) << "collapsed\r\n";
+    check( orbit::load_navigation_collapsed(), "Collapsed navigation with Windows line ending" );
+    std::ofstream( navigation, std::ios::binary ) << "collapsed\nextra";
+    check( !orbit::load_navigation_collapsed(), "Malformed navigation defaults to expanded" );
 
     std::ofstream( typography, std::ios::binary ) << "classic\r\n";
     check( orbit::load_typography_preference() == orbit::typography_mode::classic,
@@ -79,6 +91,8 @@ void_t exercise( orbit::core::path_in_t root )
     check( !orbit::save_typography_preference( orbit::typography_mode::classic ) &&
                orbit::load_typography_preference() == orbit::typography_mode::modern,
         "Unusable typography directory" );
+    check( !orbit::save_navigation_collapsed( true ) && !orbit::load_navigation_collapsed(),
+        "Unusable navigation directory" );
 
     set_config_home( "relative" );
 #if !defined( _WIN32 )

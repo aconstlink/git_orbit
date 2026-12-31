@@ -59,7 +59,7 @@ game engine and ChatGPT.
 
 **Commit** includes all staged changes. To publish them, open
 [Push preview](docs/user-guide.md#preview-and-push-a-branch) from the
-repository menu and check the destination.
+**...** menu in the header and check the destination.
 
 ## Build from source
 

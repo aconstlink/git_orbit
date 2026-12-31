@@ -103,10 +103,11 @@ version and create a new tag.
 ### Desktop application
 
 - [main.cpp](../src/main.cpp) owns the Motor window and application lifecycle.
-- [workspace.cpp](../src/workspace.cpp) renders the ImGui interface.
+- [workspace.cpp](../src/workspace.cpp) coordinates the active checkout and ImGui panels.
+- [navigation.cpp](../src/navigation.cpp) implements sidebar navigation and the header for the workspace.
 - [theme.cpp](../src/theme.cpp) defines both palettes, including Git colors and action buttons.
 - [typography.cpp](../src/typography.cpp) loads the system interface fonts and embedded monospace font.
-- [theme_preference.cpp](../src/theme_preference.cpp) stores the palette and typography independently.
+- [theme_preference.cpp](../src/theme_preference.cpp) stores palette, typography and sidebar preferences separately.
 - [favorites.cpp](../src/favorites.cpp) stores favorite checkout paths and sorts the repository list.
 - [preferences.hpp](../src/preferences.hpp) handles local settings files.
 - [checkout_switcher.cpp](../src/checkout_switcher.cpp) switches between a checkout and its submodules.
@@ -171,6 +172,6 @@ To test static linking, configure a separate build directory with
 - [pretty_diff_test.cpp](../tests/pretty_diff_test.cpp) tests context folding, line numbers, UTF-8 highlights and fallback to the original patch.
 - [favorites_test.cpp](../tests/favorites_test.cpp) tests checkout identity, sorting and persistence.
 - [typography_test.cpp](../tests/typography_test.cpp) checks the interface and code fonts at two display scales.
-- [theme_preference_test.cpp](../tests/theme_preference_test.cpp) tests local settings in temporary folders.
+- [theme_preference_test.cpp](../tests/theme_preference_test.cpp) checks persistence and fallback for palette, typography and sidebar preferences.
 - [theme_colors_test.cpp](../tests/theme_colors_test.cpp) checks light and dark text contrast with ImGui.
 - [repositories_test.cpp](../tests/repositories_test.cpp) tests the scanner with temporary fixtures.

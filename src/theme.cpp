@@ -1,7 +1,5 @@
 #include <theme.h>
 
-#include <algorithm>
-
 namespace
 {
 using namespace motor::core::types;
@@ -83,18 +81,6 @@ void_t orbit::theme::apply( orbit::theme_mode const preset )
 orbit::typography_mode orbit::theme::draw_typography( bool_t const saved ) const
 {
     auto next = fonts.mode;
-    ImGui::PushFont( fonts.strong(), 0.f );
-    if( ImGui::Button( "Aa", { typography_button_width, 0 } ) ) ImGui::OpenPopup( "Typography" );
-    ImGui::PopFont();
-    ImGui::SetItemTooltip( "Typography" );
-    auto const anchor = ImGui::GetItemRectMax();
-    ImGui::SetNextWindowPos( { anchor.x, anchor.y + 5.f }, ImGuiCond_Appearing, { 1.f, 0.f } );
-    ImGui::SetNextWindowSize( { std::min( 310.f, ImGui::GetIO().DisplaySize.x - 16.f ), 0.f } );
-    ImGui::PushStyleVar( ImGuiStyleVar_PopupRounding, 8.f );
-    bool_t const open = ImGui::BeginPopup( "Typography" );
-    ImGui::PopStyleVar();
-    if( !open ) return next;
-
     ImGui::PushFont( fonts.strong(), 19.f );
     ImGui::TextUnformatted( "Typography" );
     ImGui::PopFont();
@@ -127,7 +113,6 @@ orbit::typography_mode orbit::theme::draw_typography( bool_t const saved ) const
         ImGui::TextWrapped( "Could not save this choice. It applies to this session only." );
         ImGui::PopStyleColor();
     }
-    ImGui::EndPopup();
     return next;
 }
 

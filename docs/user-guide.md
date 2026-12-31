@@ -1,14 +1,17 @@
 # gitOrbit user guide
 
-[Changes](#review-and-commit-changes) · [History](#history) · [Pull](#pull-the-current-branch) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
+[Navigation](#local-views) · [Changes](#review-and-commit-changes) · [History](#history) · [Pull](#pull-the-current-branch) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
 
 ## Open a repository
 
-gitOrbit starts in **Local**. Open **Repositories** (Ctrl+0), enter a
-folder and press **Scan** or Enter. Filter by name and select an entry
-to return to the last detail view. Right-click a repository and choose
+Press **Ctrl+0** to open the **Local** list in **Repositories**. Enter a
+folder above the list and press **Scan** or Enter. Passing a single repository
+folder shows that repository alone. Filter by name and select an entry to
+return to the last detail view. Right-click a repository and choose
 **Copy working directory** to copy its path without switching checkouts.
-Passing a single repository folder shows that repository alone.
+
+Use the header to switch between **Local** and [GitHub](#github-repositories).
+In either view, **Scan** searches the folder you enter below the header.
 
 Click the star beside a local checkout to pin it without opening it. Click
 again to unpin it. The same actions are available from the context menu.
@@ -25,16 +28,31 @@ siblings. Pass a path to start in a specific folder.
 
 ## Local views
 
-The four icons on the left switch the main view. Hover for the name and
-shortcut. The repository, filter, checked paths and commit draft stay in
-place when you switch views within a checkout.
+The left sidebar shows icons and labels by default. Click the button beside
+the gitOrbit logo or press **Ctrl+B** to hide or show the labels. Hover over
+an icon to see its name and shortcut.
+
+gitOrbit remembers your choice across restarts. When the window is narrower
+than 800 logical pixels, the sidebar temporarily collapses to icons. You can
+still toggle it. Below 490 logical pixels, expanding the sidebar temporarily
+covers part of the view. Choosing a view or opening the console folds it back.
+Widening the window restores your saved preference.
+
+Switching views within a checkout keeps your filter, checked paths and
+commit draft in place.
 
 | View | Shortcut | What you can do |
 | --- | --- | --- |
-| Repositories | Ctrl+0 | Scan a folder, filter the local list and choose a repository. |
+| Repositories | Ctrl+0 | Open the local list, scan a folder and choose a repository. |
 | Changes | Ctrl+1 | Review local changes, stage, unstage and commit. |
 | History | Ctrl+2 | Follow the commit graph and select a row or node to see the committed diff. |
 | Files | Ctrl+3 | Expand folders and select a file to read its current working copy, including local edits. The tree includes tracked files and untracked files that Git does not ignore. |
+
+In **Changes**, **History** and **Files**, the header shows the active
+checkout and branch. If the branch does not fit, find it in **...**.
+Click the repository name to switch between a checkout
+and its [submodules](#submodules). Open the **...** menu for **Refresh**,
+**Push preview**, **Copy working directory** or **GitHub repositories**.
 
 When **Changes** has no staged, unstaged or untracked files, gitOrbit shows
 **History** automatically, including after a commit clears the last change.
@@ -43,13 +61,12 @@ You can still open **Changes** with **Ctrl+1**. Choosing **Files** or
 
 History shows up to 1 MiB per patch. Files previews regular text files up to
 1 MiB. Binary files, links and submodule folders have no text preview.
-Choose **Refresh** from the active repository menu to pick up external changes.
 
 ## Review and commit changes
 
 The file list loads the selected checkout in the background. After editing
-files or staging in another client, use **Refresh** in the active repository
-menu or the context menu in **Repositories**.
+files or staging in another client, choose **Refresh** from the **...** menu
+in the header or the context menu in **Repositories**.
 **Scan** also rediscovers repositories. Hover over a long path to see its full name.
 
 Select a file row to review its diff. **Diff** beside **Commit message**
@@ -172,7 +189,7 @@ the selected checkout.
 
 ## Preview and push a branch
 
-1. Choose **Push preview** from the active repository menu or right-click
+1. Choose **Push preview** from the **...** menu in the header or right-click
    a checkout in **Repositories**. Check the local branch, its tip, the remote
    name and destination branch. The list compares local commits
    with the last known remote-tracking ref. Use **Previous** and **Next** to
@@ -195,8 +212,9 @@ remotes with multiple push URLs are excluded from this single-target workflow.
 
 ## GitHub repositories
 
-1. Select **GitHub** and sign in with a personal access token. The sign-in
-   screen links to [GitHub's token settings](https://github.com/settings/personal-access-tokens/new).
+1. In **Repositories**, select **GitHub** in the header and sign in with
+   a personal access token. The sign-in screen links to
+   [GitHub's token settings](https://github.com/settings/personal-access-tokens/new).
    For a fine-grained token, choose the owner and repositories you need.
    [Read access to repository metadata](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user)
    is sufficient for the list. The token determines which repositories appear.
@@ -213,9 +231,9 @@ Push uses Git's own credential handling independently of this sign-in.
 
 ## Git console
 
-Select **Console** at the bottom of the window, or press **Ctrl+L** to open
-it and focus the prompt. Drag its top edge to resize it. The collapsed console
-shows the most recent line. The session transcript records Git operations
+Select **Console** at the bottom of the left sidebar, or press **Ctrl+L**
+to open the console and focus the prompt. Drag its top edge to resize it.
+Use **Close** to hide it. The session transcript records Git operations
 from the UI with the checkout name and exit code. UI entries summarize the
 command and omit raw payloads, transport details and commit message text.
 
@@ -239,8 +257,8 @@ helper and review console output before sharing it.
 
 ## Appearance
 
-Choose **Light** or **Dark** in the top toolbar. Open **Aa** beside the
-color switch to preview and select a typography preset.
+Open **Settings** at the bottom of the left sidebar. Choose **Light** or
+**Dark**, then use the preview to pick a typography preset.
 
 - **Modern** uses a proportional interface with stronger headings. Diffs,
   file contents and console commands keep their fixed-width font.
@@ -251,8 +269,9 @@ on Windows and falls back to Classic if the system font is unavailable.
 Changing either setting keeps the current view, selections, draft and
 console session.
 
-gitOrbit stores the palette, typography and local favorites separately in
-`theme.txt`, `typography.txt` and `favorites.txt`. The settings folder is
+gitOrbit stores the palette in `theme.txt`, typography in `typography.txt`,
+the sidebar preference in `navigation.txt` and local favorites in
+`favorites.txt`. The settings folder is
 `%LOCALAPPDATA%\gitOrbit` on Windows or `$XDG_CONFIG_HOME/gitOrbit` on Linux,
 falling back to `~/.config/gitOrbit`. If saving fails, changes still apply
 to the current session.

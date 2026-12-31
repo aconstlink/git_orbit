@@ -6,6 +6,7 @@
 #include <orbit/core/repositories.h>
 
 #include <array>
+#include <string_view>
 
 struct ImGuiInputTextCallbackData;
 
@@ -26,6 +27,14 @@ class console_panel
         return terminal_.busy();
     }
 
+    bool_t expanded() const noexcept
+    {
+        return expanded_;
+    }
+
+    void_t toggle();
+    void_t focus();
+    std::string_view last_entry() const;
     float_t height() const;
     void_t draw( orbit::theme_in_t theme, orbit::core::repository_t const * const repo,
         bool_t const allow_submit );

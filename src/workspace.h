@@ -52,8 +52,14 @@ class workspace
     void_t load_checkout( bool_t const after_pull = false );
     void_t navigate( orbit::local_view const next );
     orbit::local_view visible_view() const noexcept;
-    void_t draw_local( orbit::scene_renderer_in_t render );
-    void_t draw_navigation();
+    static constexpr float_t sidebar_width = 190.f;
+    static constexpr float_t rail_width = 56.f;
+    static constexpr float_t overlay_threshold = sidebar_width + 300.f;
+    static constexpr float_t header_height = 52.f;
+    void_t choose_view( orbit::local_view const view );
+    float_t draw_header( float_t const width );
+    bool_t draw_navigation( float_t const width );
+    void_t draw_settings( float_t const width, bool_t const open );
     void_t draw_list();
     void_t draw_content( orbit::scene_renderer_in_t render );
     void_t command_finished( orbit::core::path_in_t path );
@@ -82,6 +88,9 @@ class workspace
     bool_t pretty_diff_ = true;
     bool_t theme_saved_ = true;
     bool_t typography_saved_ = true;
+    bool_t collapsed_ = orbit::load_navigation_collapsed();
+    bool_t expand_narrow_ = false;
+    bool_t navigation_saved_ = true;
     bool_t configured_ = false;
     bool_t show_github_ = false;
     std::unique_ptr< orbit::github_panel_t > github_ = std::make_unique< orbit::github_panel_t >();
