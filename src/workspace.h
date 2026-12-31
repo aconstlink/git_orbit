@@ -41,9 +41,14 @@ class workspace
 
   private:
 
+    bool_t busy() const noexcept
+    {
+        return changes_.busy() || push_.busy() || history_.busy();
+    }
+
     void_t refresh();
     void_t select_repository( orbit::core::repository_in_t repo );
-    void_t load_checkout();
+    void_t load_checkout( bool_t const after_pull = false );
     void_t navigate( orbit::local_view const next );
     orbit::local_view visible_view() const noexcept;
     void_t draw_local( orbit::scene_renderer_in_t render );

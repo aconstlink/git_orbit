@@ -27,6 +27,10 @@ class changes_panel
     {
         return bool_t( status_ );
     }
+    std::shared_ptr< orbit::core::status_t const > const & status() const noexcept
+    {
+        return status_;
+    }
     bool_t can_skip() const noexcept
     {
         // A failed operation may still need attention even if no files remain.

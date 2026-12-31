@@ -88,6 +88,10 @@ if( BUILD_TESTING )
     target_link_libraries( orbit_status_tests PRIVATE orbit::core )
     add_test( NAME git_status COMMAND orbit_status_tests )
 
+    add_executable( orbit_pull_tests tests/git_pull_test.cpp )
+    target_link_libraries( orbit_pull_tests PRIVATE orbit::core )
+    add_test( NAME git_pull COMMAND orbit_pull_tests )
+
     add_executable( orbit_push_tests tests/git_push_test.cpp )
     target_link_libraries( orbit_push_tests PRIVATE orbit::core )
     add_test( NAME git_push COMMAND orbit_push_tests )
@@ -151,6 +155,6 @@ if( BUILD_TESTING )
         add_test( NAME theme_colors COMMAND orbit_color_tests )
     endif()
 
-    set_tests_properties( git_status git_push github_catalog github_remotes
+    set_tests_properties( git_status git_pull git_push github_catalog github_remotes
         git_stage git_history git_files git_submodules console_commands git_terminal PROPERTIES TIMEOUT 90 )
 endif()

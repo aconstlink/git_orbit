@@ -1,6 +1,6 @@
 # gitOrbit user guide
 
-[Changes](#review-and-commit-changes) · [History](#history) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
+[Changes](#review-and-commit-changes) · [History](#history) · [Pull](#pull-the-current-branch) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
 
 ## Open a repository
 
@@ -120,6 +120,19 @@ The diff below a merge compares it with its first parent.
 Click the graph or use the arrow keys in the list to select a commit. Drag
 the lower border of the list to resize it above the diff. **Load more** adds
 up to 100 older commits while keeping the current patch and scroll position.
+
+### Pull the current branch
+
+Click **Pull** next to **HEAD** in either History view to update the checked-out
+branch from its configured upstream. Hover over the button to see both branch
+names or why the action is unavailable. Selecting a commit or switching the
+graph filter leaves the pull target unchanged.
+
+gitOrbit runs a fast-forward-only pull in the background. If the branches
+have diverged or incoming files would overwrite local edits, Git stops.
+There is no automatic rebase, merge commit, stash or recursive submodule
+update. The graph refreshes even after a failed fast-forward because Git may
+have fetched new remote commits. The console records the command and exit code.
 
 ### Explore commits in 3D
 

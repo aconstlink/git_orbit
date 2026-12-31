@@ -19,6 +19,8 @@ struct status
     // Identity of the reviewed HEAD and staged entries. Worktree edits are independent.
     motor::string_t index_state;
     motor::string_t branch;
+    motor::string_t head;
+    motor::string_t upstream;
     motor::map< motor::string_t, motor::string_t > renames;
     bool_t detached = false;
     bool_t conflicted = false;

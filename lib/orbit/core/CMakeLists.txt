@@ -16,6 +16,8 @@ set( sources
     github.cpp
     github_remotes.h
     github_remotes.cpp
+    pull.h
+    pull.cpp
     push.h
     push.cpp
     changes.h

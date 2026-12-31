@@ -43,6 +43,8 @@ orbit::core::status_t parse_status( std::string_view data )
         if( type == '#' )
         {
             constexpr std::string_view head = "# branch.head ";
+            constexpr std::string_view upstream = "# branch.upstream ";
+            if( record.starts_with( upstream ) ) result.upstream = record.substr( upstream.size() );
             constexpr std::string_view object = "# branch.oid ";
             if( record.starts_with( head ) ) result.branch = record.substr( head.size() );
             if( record.starts_with( object ) ) oid = record.substr( object.size() );
@@ -105,6 +107,7 @@ orbit::core::status_t parse_status( std::string_view data )
     }
     if( result.branch.empty() || oid.empty() )
         return failure( "Git did not report the current HEAD." );
+    if( oid != "(initial)" ) result.head = oid;
     result.detached = result.branch == "(detached)";
     if( result.detached ) result.branch = oid.substr( 0, 7 );
     return result;

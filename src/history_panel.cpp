@@ -1,10 +1,13 @@
 #include <history_panel.h>
 
 #include <history_graph.h>
+#include <orbit/core/pull.h>
 
 #include <imgui.h>
 
 #include <algorithm>
+#include <chrono>
+#include <exception>
 #include <utility>
 
 namespace
@@ -108,14 +111,31 @@ void_t orbit::history_panel::read_patch( motor::string_in_t id )
     } );
 }
 
-void_t orbit::history_panel::draw_controls( orbit::theme_in_t theme )
+bool_t orbit::history_panel::finish_pull()
+{
+    if( !busy() || pulling_.wait_for( std::chrono::seconds( 0 ) ) != std::future_status::ready )
+        return false;
+
+    try
+    {
+        pull_result_ = pulling_.get();
+    } catch( std::exception const & )
+    {
+        pull_result_ = { -1, {}, "Could not verify the pull. Review History before retrying." };
+    }
+    notice_until_ = ImGui::GetTime() + 5.0;
+    return true;
+}
+
+void_t orbit::history_panel::draw_controls(
+    orbit::theme_in_t theme, std::shared_ptr< orbit::core::status_t const > const & status )
 {
     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 5, 3 } );
     ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 5, 6 } );
     auto const width = ImGui::GetContentRegionAvail().x;
     auto const right = ImGui::GetCursorPosX() + width;
     bool_t const more = history_ && history_->has_more;
-    bool_t const small = width < ( more ? 380.f : 270.f );
+    bool_t const small = width < ( more ? 425.f : 325.f );
     bool_t const all = scope_ == orbit::core::history_scope::all_branches;
     char_cptr_t const label =
         all ? ( small ? "All" : "All branches" ) : ( small ? "Current" : "Current branch" );
@@ -166,17 +186,56 @@ void_t orbit::history_panel::draw_controls( orbit::theme_in_t theme )
         }
         ImGui::SetItemTooltip( "Jump to the checked-out commit" );
     }
+    // Keep Pull available in both history layouts, independent of the selected commit.
+    auto const next_button = [ right ]( char_cptr_t const text, bool_t const align_right )
+    {
+        auto const width = ImGui::CalcTextSize( text ).x + 2.f * ImGui::GetStyle().FramePadding.x;
+        auto const left = right - width;
+        if( ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x <=
+            ImGui::GetWindowPos().x + left )
+            ImGui::SameLine();
+        if( align_right ) ImGui::SetCursorPosX( std::max( ImGui::GetCursorPosX(), left ) );
+    };
+
+    auto const reason = status ? orbit::core::pull_unavailable( *status ) : "Reading Git status...";
+    char_cptr_t const pull = busy() ? "Pulling..." : "Pull";
+    next_button( pull, false );
+    ImGui::BeginDisabled( busy() || reason != nullptr );
+    if( ImGui::Button( pull ) )
+    {
+        dismiss_pull();
+        pulling_ = std::async( std::launch::async,
+            [ root = root_, status ]() { return orbit::core::pull_branch( root, *status ); } );
+    }
+    ImGui::EndDisabled();
+    if( ImGui::IsItemHovered( ImGuiHoveredFlags_AllowWhenDisabled ) )
+    {
+        if( reason )
+            ImGui::SetTooltip( "%s", reason );
+        else
+            ImGui::SetTooltip(
+                "Fast-forward %s from %s", status->branch.c_str(), status->upstream.c_str() );
+    }
+
     if( history_ && history_->has_more )
     {
         char_cptr_t const button = small ? "More" : "Load more";
-        auto const button_width = ImGui::CalcTextSize( button ).x + 10.f;
-        ImGui::SameLine();
-        ImGui::SetCursorPosX( std::max( ImGui::GetCursorPosX(), right - button_width ) );
+        next_button( button, true );
         ImGui::BeginDisabled( log_reader_.busy() );
         if( ImGui::Button( button ) ) request_history( history_->entries.size() + page_size );
         ImGui::EndDisabled();
         ImGui::SetItemTooltip( "Load the next %zu commits", page_size );
     }
+    if( !pull_result_.error.empty() )
+    {
+        if( ImGui::SmallButton( "Dismiss" ) ) dismiss_pull();
+        ImGui::SameLine();
+        ImGui::PushStyleColor( ImGuiCol_Text, theme.warning );
+        ImGui::TextWrapped( "%s", pull_result_.error.c_str() );
+        ImGui::PopStyleColor();
+    }
+    else if( !pull_result_.output.empty() && ImGui::GetTime() < notice_until_ )
+        ImGui::TextColored( theme.accent, "%s", pull_result_.output.c_str() );
     ImGui::PopStyleVar( 2 );
     if( !load_error_.empty() ) ImGui::TextColored( theme.warning, "%s", load_error_.c_str() );
 }
@@ -306,12 +365,13 @@ void_t orbit::history_panel::draw_patch( orbit::theme_in_t theme, bool_ref_t pre
             theme, pretty, "##history-patch", selected_.substr( 0, 8 ).c_str(), theme.info );
 }
 
-void_t orbit::history_panel::draw(
-    orbit::theme_in_t theme, bool_ref_t pretty, orbit::scene_renderer_in_t render )
+void_t orbit::history_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty,
+    std::shared_ptr< orbit::core::status_t const > const & status,
+    orbit::scene_renderer_in_t render )
 {
     if( root_.empty() ) return;
     update_history();
-    draw_controls( theme );
+    draw_controls( theme, status );
     if( !history_ )
         ImGui::TextDisabled( "Reading commit history..." );
     else if( !history_->error.empty() )

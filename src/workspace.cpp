@@ -241,8 +241,9 @@ void_t orbit::workspace::select_repository( orbit::core::repository_in_t repo )
     load_checkout();
 }
 
-void_t orbit::workspace::load_checkout()
+void_t orbit::workspace::load_checkout( bool_t const after_pull )
 {
+    if( !after_pull ) history_.dismiss_pull();
     push_.close();
     checkout_.refresh();
     auto const * repo = checkout_.current();
@@ -255,6 +256,7 @@ void_t orbit::workspace::load_checkout()
 
 void_t orbit::workspace::navigate( orbit::local_view const next )
 {
+    history_.dismiss_pull();
     if( push_.active() ) push_.close();
     if( view_ != orbit::local_view::repositories ) last_detail_ = view_;
     view_ = next;
@@ -264,14 +266,15 @@ orbit::local_view orbit::workspace::visible_view() const noexcept
 {
     // Keep the requested view separate from the automatic one. A clean
     // checkout must not make History the default for the next dirty checkout.
-    if( view_ == orbit::local_view::changes && !keep_changes_open_ && changes_.can_skip() )
+    if( view_ == orbit::local_view::changes && !keep_changes_open_ &&
+        ( changes_.can_skip() || history_.has_pull_result() ) )
         return orbit::local_view::history;
     return view_;
 }
 
 void_t orbit::workspace::draw_navigation()
 {
-    bool_t const locked = changes_.busy() || push_.busy();
+    bool_t const locked = busy();
     ImGui::BeginDisabled( locked );
     ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 6, 8 } );
     ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 0, 6 } );
@@ -367,7 +370,7 @@ void_t orbit::workspace::draw_list()
 
             if( ImGui::BeginPopupContextItem() )
             {
-                ImGui::BeginDisabled( changes_.busy() || push_.busy() || console_->busy() );
+                ImGui::BeginDisabled( busy() || console_->busy() );
                 if( ImGui::MenuItem( "Refresh" ) )
                 {
                     select_repository( repo );
@@ -419,7 +422,7 @@ void_t orbit::workspace::draw_details( orbit::scene_renderer_in_t render )
     case orbit::local_view::repositories:
         break;
     case orbit::local_view::history:
-        history_.draw( theme_, pretty_diff_, render );
+        history_.draw( theme_, pretty_diff_, changes_.status(), render );
         break;
     case orbit::local_view::files:
         files_.draw( theme_ );
@@ -507,6 +510,13 @@ void_t orbit::workspace::command_finished( orbit::core::path_in_t path )
 
 void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
 {
+    if( history_.finish_pull() )
+    {
+        // A failed fast-forward can still update remote refs. Keep History
+        // visible while reloading the checkout so the result stays in view.
+        github_->invalidate_local();
+        load_checkout( true );
+    }
     if( auto const completed = console_->poll(); !completed.empty() ) command_finished( completed );
     github_->poll();
     // Drain the pending status even while the repository browser is open.
@@ -549,7 +559,7 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
         ImGui::PushFont( nullptr, 23 );
         ImGui::TextColored( theme_.accent, "gitOrbit" );
         ImGui::PopFont();
-        ImGui::BeginDisabled( changes_.busy() || push_.busy() );
+        ImGui::BeginDisabled( busy() );
         if( size.x >= 400 ) ImGui::SameLine( 172 );
         auto const view_button = [ this ]( char_cptr_t const label, bool_t const github )
         {
@@ -610,7 +620,7 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
         ImGui::EndChild();
 
         auto const * const current = show_github_ ? nullptr : checkout_.current();
-        console_->draw( theme_, current, !changes_.busy() && !push_.busy() );
+        console_->draw( theme_, current, !busy() );
     }
     ImGui::End();
     ImGui::PopFont();

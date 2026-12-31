@@ -40,7 +40,7 @@ interactive behavior such as graph navigation and staging manually.
 ## Tests without the desktop app
 
 After initializing the submodules, build just the tests and their dependencies.
-They run without a window or graphics device. Push tests use disposable local
+They run without a window or graphics device. Pull and push tests use disposable local
 remotes. GitHub tests use sample responses and require no credentials.
 
 ```powershell
@@ -146,6 +146,7 @@ To test static linking, configure a separate build directory with
 - [history.cpp](../lib/orbit/core/history.cpp) reads ordered parents, local refs and commit patches.
 - [graph_layout.cpp](../lib/orbit/core/graph_layout.cpp) assigns nodes and parent edges to graph lanes.
 - [files.cpp](../lib/orbit/core/files.cpp) lists project paths and reads bounded working copies.
+- [pull.cpp](../lib/orbit/core/pull.cpp) rechecks the branch, HEAD and upstream before a fast-forward-only pull.
 - [push.cpp](../lib/orbit/core/push.cpp) compares refs, checks the reviewed target and pushes one branch.
 - [status_loader.hpp](../lib/orbit/core/status_loader.hpp) manages background requests and cancellation.
 
@@ -160,6 +161,7 @@ To test static linking, configure a separate build directory with
 - [submodules_test.cpp](../tests/submodules_test.cpp) tests local submodule discovery, paths and detached HEAD.
 - [console_test.cpp](../tests/console_test.cpp) checks argument parsing and secret filtering.
 - [terminal_test.cpp](../tests/terminal_test.cpp) verifies UI logging and command execution across checkouts.
+- [git_pull_test.cpp](../tests/git_pull_test.cpp) tests fast-forwards, stale targets, local edits, divergence and remote errors.
 - [git_push_test.cpp](../tests/git_push_test.cpp) tests first pushes, follow-ups and rejections against local bare remotes.
 - [github_test.cpp](../tests/github_test.cpp) tests pagination, filtering, cancellation and API errors.
 - [github_remotes_test.cpp](../tests/github_remotes_test.cpp) tests SSH and HTTPS matching across checkouts.
