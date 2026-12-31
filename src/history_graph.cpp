@@ -115,7 +115,9 @@ void_t tooltip( orbit::theme_in_t theme, orbit::core::history_entry_in_t entry )
     ImGui::PushTextWrapPos( ImGui::GetFontSize() * 36.f );
     ImGui::Text( "%.1024s", entry.subject.empty() ? "(no subject)" : entry.subject.c_str() );
     ImGui::TextColored( theme.muted, "%.256s   %s", entry.author.c_str(), entry.date.c_str() );
+    ImGui::PushFont( theme.fonts.code(), 0.f );
     ImGui::TextUnformatted( entry.id.c_str() );
+    ImGui::PopFont();
     if( entry.head ) ImGui::TextColored( theme.accent, "HEAD" );
     for( auto const & ref : entry.refs )
     {
@@ -130,7 +132,9 @@ void_t tooltip( orbit::theme_in_t theme, orbit::core::history_entry_in_t entry )
     {
         ImGui::Separator();
         ImGui::TextDisabled( "Merge compared with the first parent" );
+        ImGui::PushFont( theme.fonts.code(), 0.f );
         for( auto const & id : entry.parents ) ImGui::TextUnformatted( id.c_str() );
+        ImGui::PopFont();
     }
     ImGui::PopTextWrapPos();
     ImGui::EndTooltip();
@@ -156,10 +160,15 @@ void_t orbit::history_graph::draw_row(
                              ? std::string_view( "(no subject)" )
                              : std::string_view( entry.subject ).substr( 0, 1024 );
     fit( { x, title }, right - x, ImGui::GetColorU32( ImGuiCol_Text ), subject );
-    auto const details =
-        entry.id.substr( 0, 8 ) + "   " + entry.date + "   " + entry.author.substr( 0, 256 );
-    fit( { left, title + ImGui::GetTextLineHeight() + 4.f }, right - left,
-        ImGui::GetColorU32( theme.muted ), details );
+    auto const y = title + ImGui::GetTextLineHeight() + 4.f;
+    auto const muted = ImGui::GetColorU32( theme.muted );
+    ImGui::PushFont( theme.fonts.code(), 0.f );
+    auto const hash = std::string_view( entry.id ).substr( 0, 8 );
+    fit( { left, y }, right - left, muted, hash );
+    auto const details = left + ImGui::CalcTextSize( "00000000   " ).x;
+    ImGui::PopFont();
+    fit( { details, y }, right - details, muted,
+        entry.date + "   " + entry.author.substr( 0, 256 ) );
     tooltip( theme, entry );
 }
 

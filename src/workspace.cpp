@@ -22,7 +22,6 @@ void_t configure()
     auto & io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    io.FontDefault = io.Fonts->AddFontDefaultVector();
 
     auto & style = ImGui::GetStyle();
     style.WindowPadding = { 20, 18 };
@@ -31,6 +30,35 @@ void_t configure()
     style.ItemSpacing = { 10, 10 };
     style.FrameRounding = 6;
     style.ScrollbarSize = 10;
+}
+
+// The star has its own hit target so pinning never switches the active checkout.
+bool_t favorite_button( orbit::theme_in_t theme, bool_t const pinned )
+{
+    ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
+    // Do not offset the adjacent selectable by a button's text baseline.
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 0, 0 } );
+    bool_t const clicked = ImGui::Button( "##favorite", { 32, 32 } );
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+    if( !ImGui::IsItemVisible() ) return clicked;
+    auto const pos = ImGui::GetItemRectMin();
+    auto * draw = ImGui::GetWindowDrawList();
+    auto const color =
+        ImGui::GetColorU32( pinned || ImGui::IsItemHovered() ? theme.warning : theme.muted );
+    for( int_t i = 0; i < 10; ++i )
+    {
+        float_t const a = i * 0.62831853f;
+        float_t const radius = i % 2 == 0 ? 9.f : 4.5f;
+        draw->PathLineTo(
+            { pos.x + 16.f + radius * std::sin( a ), pos.y + 16.f - radius * std::cos( a ) } );
+    }
+    if( pinned )
+        draw->PathFillConcave( color );
+    else
+        draw->PathStroke( color, 1.5f, ImDrawFlags_Closed );
+    ImGui::SetItemTooltip( "%s", pinned ? "Remove from favorites" : "Add to favorites" );
+    return clicked;
 }
 
 // Simple geometry keeps both icons independent of the current font.
@@ -232,6 +260,7 @@ void_t orbit::workspace::refresh()
         return;
     }
     select_repository( *found );
+    orbit::sort_favorites( scan_.repositories, favorites_ );
 }
 
 void_t orbit::workspace::select_repository( orbit::core::repository_in_t repo )
@@ -326,11 +355,19 @@ void_t orbit::workspace::draw_navigation()
 
 void_t orbit::workspace::draw_list()
 {
+    if( !favorites_saved_ )
+    {
+        ImGui::PushStyleColor( ImGuiCol_Text, theme_.warning );
+        ImGui::TextWrapped( "Could not save favorites. Changes apply to this session only." );
+        ImGui::PopStyleColor();
+    }
     if( !scan_.error.empty() ) ImGui::TextWrapped( "%s", scan_.error.c_str() );
     if( scan_.repositories.empty() && scan_.error.empty() )
         ImGui::TextWrapped(
             "Enter a repository or a folder containing local repositories, then select Scan." );
+    ImGui::PushFont( theme_.fonts.strong(), 0.f );
     ImGui::TextColored( theme_.muted, "Repositories   %zu", scan_.repositories.size() );
+    ImGui::PopFont();
     ImGui::SetNextItemWidth( -1 );
     ImGui::InputTextWithHint( "##filter", "Filter repositories", filter_.data(), filter_.size() );
 
@@ -343,6 +380,7 @@ void_t orbit::workspace::draw_list()
         };
         std::string_view const query( filter_.data() );
         bool_t any = false;
+        orbit::core::repository_cptr_t toggle = nullptr;
 
         for( auto const & repo : scan_.repositories )
         {
@@ -353,7 +391,10 @@ void_t orbit::workspace::draw_list()
             }
 
             any = true;
-            ImGui::PushID( repo.name.c_str() );
+            ImGui::PushID( repo.name.data(), repo.name.data() + repo.name.size() );
+            bool_t const pinned = favorites_.contains( repo.path );
+            if( favorite_button( theme_, pinned ) ) toggle = &repo;
+            ImGui::SameLine( 0, 6.f );
             auto const pos = ImGui::GetCursorScreenPos();
             bool_t const selected = checkout_.current() && repo.path == checkout_.current()->path;
             if( ImGui::Selectable( "##repo", selected, 0, { 0, 32 } ) )
@@ -363,13 +404,18 @@ void_t orbit::workspace::draw_list()
             }
 
             auto * draw = ImGui::GetWindowDrawList();
-            draw->AddCircleFilled( { pos.x + 10, pos.y + 16 }, 3.5f,
-                ImGui::GetColorU32( selected ? theme_.accent : theme_.muted ) );
-            draw->AddText(
-                { pos.x + 24, pos.y + 8 }, ImGui::GetColorU32( ImGuiCol_Text ), repo.name.c_str() );
+            if( selected ) ImGui::PushFont( theme_.fonts.strong(), 0.f );
+            draw->AddText( { pos.x + 6.f, pos.y + 8.f },
+                ImGui::GetColorU32(
+                    selected ? theme_.accent : ImGui::GetStyleColorVec4( ImGuiCol_Text ) ),
+                repo.name.c_str() );
+            if( selected ) ImGui::PopFont();
 
             if( ImGui::BeginPopupContextItem() )
             {
+                if( ImGui::MenuItem( pinned ? "Remove from favorites" : "Add to favorites" ) )
+                    toggle = &repo;
+                ImGui::Separator();
                 ImGui::BeginDisabled( busy() || console_->busy() );
                 if( ImGui::MenuItem( "Refresh" ) )
                 {
@@ -393,6 +439,13 @@ void_t orbit::workspace::draw_list()
                 ImGui::SetTooltip( "%s\n%s", repo.name.c_str(), repo.branch.c_str() );
             }
             ImGui::PopID();
+        }
+        // Reorder only after the row loop. The active checkout is tracked by path.
+        if( toggle )
+        {
+            if( !favorites_.erase( toggle->path ) ) favorites_.insert( toggle->path );
+            favorites_saved_ = orbit::save_favorites( favorites_ );
+            orbit::sort_favorites( scan_.repositories, favorites_ );
         }
         if( !any && !scan_.repositories.empty() ) ImGui::TextDisabled( "No matches" );
     }
@@ -540,15 +593,18 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
     if( !configured_ )
     {
         configure();
+        theme_.fonts.load( *ImGui::GetIO().Fonts );
+        theme_.fonts.mode = orbit::load_typography_preference();
         theme_.apply( orbit::load_theme_preference() );
         configured_ = true;
     }
 
     bool_t switch_theme = false;
+    auto typography = theme_.fonts.mode;
     auto const size = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos( { 0, 0 } );
     ImGui::SetNextWindowSize( size );
-    ImGui::PushFont( ImGui::GetIO().FontDefault, 16 );
+    ImGui::PushFont( theme_.fonts.body(), 16.f );
     if( ImGui::Begin( "gitOrbit", nullptr,
             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus ) )
@@ -556,7 +612,7 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
         auto const start = ImGui::GetCursorScreenPos();
         draw_planet( { start.x + 20, start.y + 17 }, 11 );
         ImGui::SetCursorPosX( ImGui::GetCursorPosX() + 48 );
-        ImGui::PushFont( nullptr, 23 );
+        ImGui::PushFont( theme_.fonts.strong(), 23.f );
         ImGui::TextColored( theme_.accent, "gitOrbit" );
         ImGui::PopFont();
         ImGui::BeginDisabled( busy() );
@@ -577,8 +633,9 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
         view_button( "GitHub", true );
         if( size.x >= 840 ) ImGui::SameLine( 380 );
         float_t const width = ImGui::GetContentRegionAvail().x;
-        float_t const reserved = theme_switch_width + ImGui::GetStyle().ItemSpacing.x;
-        bool_t const inline_switch = width >= reserved + 210.f;
+        float_t const reserved = theme_switch_width + orbit::theme::typography_button_width +
+                                 2.f * ImGui::GetStyle().ItemSpacing.x;
+        bool_t const inline_switch = width >= reserved + 200.f;
         float_t const available = width - ( inline_switch ? reserved : 0.f );
         if( show_github_ || view_ == orbit::local_view::repositories || checkout_.empty() )
         {
@@ -608,6 +665,8 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
 
         if( inline_switch ) ImGui::SameLine();
         switch_theme = draw_theme_switch( theme_, theme_saved_ );
+        ImGui::SameLine();
+        typography = theme_.draw_typography( typography_saved_ );
         ImGui::Spacing();
 
         float_t const height =
@@ -625,7 +684,12 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
     ImGui::End();
     ImGui::PopFont();
 
-    // Switch between frames so every panel renders with the same palette.
+    // Apply preferences between frames so measuring and drawing use the same fonts.
+    if( typography != theme_.fonts.mode )
+    {
+        theme_.fonts.mode = typography;
+        typography_saved_ = orbit::save_typography_preference( typography );
+    }
     if( switch_theme )
     {
         auto const next = theme_.mode == orbit::theme_mode::light ? orbit::theme_mode::dark

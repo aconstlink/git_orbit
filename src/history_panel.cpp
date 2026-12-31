@@ -139,8 +139,10 @@ void_t orbit::history_panel::draw_controls(
     bool_t const all = scope_ == orbit::core::history_scope::all_branches;
     char_cptr_t const label =
         all ? ( small ? "All" : "All branches" ) : ( small ? "Current" : "Current branch" );
-    ImGui::SetNextItemWidth( ImGui::CalcTextSize( small ? "Current" : "Current branch" ).x +
-                             ImGui::GetFrameHeight() + 10.f );
+    auto const scope_width =
+        std::max( ImGui::CalcTextSize( small ? "Current" : "Current branch" ).x,
+            ImGui::CalcTextSize( small ? "All" : "All branches" ).x );
+    ImGui::SetNextItemWidth( scope_width + ImGui::GetFrameHeight() + 10.f );
     if( ImGui::BeginCombo( "##history-scope", label ) )
     {
         for( auto const scope : { orbit::core::history_scope::all_branches,
@@ -334,13 +336,17 @@ void_t orbit::history_panel::draw_scene(
         ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 6, 6 } );
         ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 6, 2 } );
         ImGui::AlignTextToFramePadding();
+        ImGui::PushFont( theme.fonts.code(), 0.f );
         ImGui::TextColored( theme.accent, "%.12s", entry.id.c_str() );
         ImGui::SetItemTooltip( "%s", entry.id.c_str() );
+        ImGui::PopFont();
         ImGui::SameLine();
         if( ImGui::Button( "Copy ID" ) ) ImGui::SetClipboardText( entry.id.c_str() );
         ImGui::PopStyleVar();
+        ImGui::PushFont( theme.fonts.strong(), 0.f );
         ImGui::TextWrapped(
             "%.1024s", entry.subject.empty() ? "(no subject)" : entry.subject.c_str() );
+        ImGui::PopFont();
         ImGui::PushStyleColor( ImGuiCol_Text, theme.muted );
         ImGui::TextWrapped( "%s   %.256s", entry.date.c_str(), entry.author.c_str() );
         ImGui::PopStyleColor();

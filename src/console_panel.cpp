@@ -85,7 +85,11 @@ void_t orbit::console_panel::draw_header( orbit::theme_in_t theme )
         if( tail.empty() )
             ImGui::TextUnformatted( "Ctrl+L to enter a Git command" );
         else
+        {
+            ImGui::PushFont( theme.fonts.code(), 0.f );
             ImGui::TextUnformatted( tail.data(), tail.data() + tail.size() );
+            ImGui::PopFont();
+        }
         ImGui::PopStyleColor();
         return;
     }
@@ -140,6 +144,7 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
         ++input_id_;
     }
 
+    ImGui::PushFont( theme.fonts.code(), 0.f );
     motor::string_t const prompt = repo->name + "  [" + repo->branch + "]  >";
     auto const pos = ImGui::GetCursorScreenPos();
     float_t const width = std::min(
@@ -168,6 +173,7 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
                 ImGuiInputTextFlags_NoUndoRedo,
             history_callback, this );
     ImGui::PopID();
+    ImGui::PopFont();
     ImGui::SameLine();
     ImGui::BeginDisabled( !can_run || !input_[ 0 ] );
     bool_t const run = ImGui::Button( "Run", { 64, 0 } );
@@ -204,11 +210,10 @@ void_t orbit::console_panel::draw( orbit::theme_in_t theme,
         draw_header( theme );
         if( show_body && expanded_ )
         {
-            // The workspace's ProggyForever vector font is monospaced.
-            ImGui::PushFont( ImGui::GetIO().FontDefault, 16.f );
+            ImGui::PushFont( theme.fonts.code(), 0.f );
             draw_output( theme );
-            draw_prompt( theme, repo, allow_submit );
             ImGui::PopFont();
+            draw_prompt( theme, repo, allow_submit );
         }
     }
     ImGui::EndChild();

@@ -1,5 +1,7 @@
 #include <theme.h>
 
+#include <algorithm>
+
 namespace
 {
 using namespace motor::core::types;
@@ -76,6 +78,57 @@ void_t orbit::theme::apply( orbit::theme_mode const preset )
     colors[ ImGuiCol_TableBorderLight ] = colors[ ImGuiCol_FrameBg ];
     colors[ ImGuiCol_NavCursor ] = info;
     colors[ ImGuiCol_PlotHistogram ] = accent;
+}
+
+orbit::typography_mode orbit::theme::draw_typography( bool_t const saved ) const
+{
+    auto next = fonts.mode;
+    ImGui::PushFont( fonts.strong(), 0.f );
+    if( ImGui::Button( "Aa", { typography_button_width, 0 } ) ) ImGui::OpenPopup( "Typography" );
+    ImGui::PopFont();
+    ImGui::SetItemTooltip( "Typography" );
+    auto const anchor = ImGui::GetItemRectMax();
+    ImGui::SetNextWindowPos( { anchor.x, anchor.y + 5.f }, ImGuiCond_Appearing, { 1.f, 0.f } );
+    ImGui::SetNextWindowSize( { std::min( 310.f, ImGui::GetIO().DisplaySize.x - 16.f ), 0.f } );
+    ImGui::PushStyleVar( ImGuiStyleVar_PopupRounding, 8.f );
+    bool_t const open = ImGui::BeginPopup( "Typography" );
+    ImGui::PopStyleVar();
+    if( !open ) return next;
+
+    ImGui::PushFont( fonts.strong(), 19.f );
+    ImGui::TextUnformatted( "Typography" );
+    ImGui::PopFont();
+    bool_t const modern = fonts.supports_modern() && fonts.mode == orbit::typography_mode::modern;
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 5, 3 } );
+    ImGui::BeginDisabled( !fonts.supports_modern() );
+    if( ImGui::RadioButton( "Modern", modern ) ) next = orbit::typography_mode::modern;
+    ImGui::EndDisabled();
+    ImGui::SameLine( 0, 24.f );
+    if( ImGui::RadioButton( "Classic", !modern ) ) next = orbit::typography_mode::classic;
+    ImGui::PopStyleVar();
+    ImGui::PushStyleColor( ImGuiCol_Text, muted );
+    ImGui::TextWrapped( "%s", !fonts.supports_modern() ? "System font unavailable. Using Classic."
+                              : modern                 ? "Proportional UI, monospace code."
+                                                       : "Monospace throughout gitOrbit." );
+    ImGui::PopStyleColor();
+    ImGui::Separator();
+    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 6, 5 } );
+    ImGui::PushFont( fonts.strong(), 0.f );
+    ImGui::TextUnformatted( "Preview" );
+    ImGui::PopFont();
+    ImGui::TextUnformatted( "Adjust camera speed" );
+    ImGui::PushFont( fonts.code(), 0.f );
+    ImGui::TextColored( accent, "float speed = 0.25f;" );
+    ImGui::PopFont();
+    ImGui::PopStyleVar();
+    if( !saved )
+    {
+        ImGui::PushStyleColor( ImGuiCol_Text, warning );
+        ImGui::TextWrapped( "Could not save this choice. It applies to this session only." );
+        ImGui::PopStyleColor();
+    }
+    ImGui::EndPopup();
+    return next;
 }
 
 void_t orbit::theme::push_action( bool_t const use_secondary ) const

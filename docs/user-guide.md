@@ -10,6 +10,11 @@ to return to the last detail view. Right-click a repository and choose
 **Copy working directory** to copy its path without switching checkouts.
 Passing a single repository folder shows that repository alone.
 
+Click the star beside a local checkout to pin it without opening it. Click
+again to unpin it. The same actions are available from the context menu.
+Favorites appear first, even when filtering. Both groups are sorted by name.
+gitOrbit remembers each checkout by its full path across scans and restarts.
+
 With no argument, gitOrbit scans the current directory. If you launch it
 inside a checkout, it scans the checkout's parent so you can also open its
 siblings. Pass a path to start in a specific folder.
@@ -234,9 +239,20 @@ helper and review console output before sharing it.
 
 ## Appearance
 
-Choose **Light** or **Dark** in the top toolbar. Switching keeps the current
-view, file selections, draft and console session. The default is **Dark**.
-gitOrbit remembers your choice in `%LOCALAPPDATA%\gitOrbit\theme.txt` on
-Windows or `$XDG_CONFIG_HOME/gitOrbit/theme.txt` on Linux, falling back to
-`~/.config/gitOrbit/theme.txt`. If saving fails, the new theme still applies
+Choose **Light** or **Dark** in the top toolbar. Open **Aa** beside the
+color switch to preview and select a typography preset.
+
+- **Modern** uses a proportional interface with stronger headings. Diffs,
+  file contents and console commands keep their fixed-width font.
+- **Classic** restores the original monospace font throughout gitOrbit.
+
+The default is **Dark** with **Modern** typography. gitOrbit uses Segoe UI
+on Windows and falls back to Classic if the system font is unavailable.
+Changing either setting keeps the current view, selections, draft and
+console session.
+
+gitOrbit stores the palette, typography and local favorites separately in
+`theme.txt`, `typography.txt` and `favorites.txt`. The settings folder is
+`%LOCALAPPDATA%\gitOrbit` on Windows or `$XDG_CONFIG_HOME/gitOrbit` on Linux,
+falling back to `~/.config/gitOrbit`. If saving fails, changes still apply
 to the current session.

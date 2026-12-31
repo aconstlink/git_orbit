@@ -261,10 +261,12 @@ void_t orbit::changes_panel::draw_selection( orbit::theme_in_t theme )
     auto const available =
         width - diff_width - gap - ( marked ? ImGui::GetFrameHeight() + gap : 0.f );
     ImGui::AlignTextToFramePadding();
+    ImGui::PushFont( theme.fonts.strong(), 0.f );
     ImGui::TextUnformatted(
         !status_->clean() && available < ImGui::CalcTextSize( "Commit message" ).x
             ? "Message"
             : "Commit message" );
+    ImGui::PopFont();
     if( !status_->clean() )
     {
         if( marked )
@@ -329,7 +331,9 @@ void_t orbit::changes_panel::draw_group( orbit::theme_in_t theme, bool_t const s
     ImGui::TableNextColumn();
     float_t const width = ImGui::GetContentRegionAvail().x;
     float_t const right = ImGui::GetCursorPosX() + width;
+    ImGui::PushFont( theme.fonts.strong(), 0.f );
     ImGui::TextColored( color, "%s  %zu", label, total );
+    ImGui::PopFont();
 
     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 2, 0 } );
     float_t const button_width = ImGui::CalcTextSize( "Select all" ).x + 4.f;
@@ -359,7 +363,11 @@ void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme, float_t const h
                         ImGui::IsKeyDown( ImGuiKey_RightCtrl );
 
     bool_t const compact = ImGui::GetContentRegionAvail().x < 390.f;
-    float_t const label_width = compact ? 19.f : ImGui::CalcTextSize( "Untracked" ).x + 12.f;
+    float_t label_width = 19.f;
+    if( !compact )
+        for( auto const kind : groups )
+            label_width =
+                std::max( label_width, ImGui::CalcTextSize( change_label( kind ) ).x + 12.f );
     ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, { 6, 6 } );
     if( ImGui::BeginTable( "Changed paths", 2,
             ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_NoSavedSettings,
@@ -439,8 +447,10 @@ void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme, float_t const h
                     if( staged && source != status_->renames.end() )
                         rename = source->second + " -> " + path;
                     auto const & text = rename.empty() ? path : rename;
+                    if( selected ) ImGui::PushFont( theme.fonts.strong(), 0.f );
                     draw->AddText( { pos.x + label_width, pos.y },
                         ImGui::GetColorU32( ImGuiCol_Text ), text.c_str() );
+                    if( selected ) ImGui::PopFont();
                     if( ImGui::IsItemHovered() )
                     {
                         if( eligible )
@@ -529,9 +539,11 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
     constexpr float_t arrow_width = 32.f;
     constexpr float_t height = message_height;
     auto const & style = ImGui::GetStyle();
+    ImGui::PushFont( theme.fonts.strong(), 0.f );
     float_t const button_width =
         std::max( ImGui::CalcTextSize( "Commit (00)" ).x, ImGui::CalcTextSize( label.c_str() ).x ) +
         2.f * style.FramePadding.x;
+    ImGui::PopFont();
     float_t const width = std::max( 80.f,
         ImGui::GetContentRegionAvail().x - style.ItemSpacing.x - button_width - gap - arrow_width );
     ImGui::PushID( &message );
@@ -543,10 +555,12 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
     bool_t const allow_commit = ImGui::GetMouseClickedCount( ImGuiMouseButton_Left ) <= 1 &&
                                 orbit::core::can_commit( *status_, message.data() );
     theme.push_action( stage );
+    ImGui::PushFont( theme.fonts.strong(), 0.f );
     ImGui::BeginDisabled( !stage && !allow_commit );
     if( ImGui::Button( label.c_str(), { button_width, height } ) )
         start( stage ? action::stage : action::commit );
     ImGui::EndDisabled();
+    ImGui::PopFont();
     orbit::theme::pop_action();
     ImGui::SetItemTooltip( stage ? "Stage checked working tree files"
                                  : "Commit all staged changes, including unchecked files" );

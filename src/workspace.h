@@ -3,6 +3,7 @@
 #include <changes_panel.h>
 #include <checkout_switcher.h>
 #include <console_panel.h>
+#include <favorites.h>
 #include <files_panel.h>
 #include <github_panel.h>
 #include <history_panel.h>
@@ -60,6 +61,8 @@ class workspace
 
     std::array< char_t, 4096 > folder_{};
     orbit::core::scan_result_t scan_;
+    orbit::favorite_paths_t favorites_ = orbit::load_favorites();
+    bool_t favorites_saved_ = true;
     orbit::checkout_switcher_t checkout_;
     std::unique_ptr< orbit::console_panel_t > console_ =
         std::make_unique< orbit::console_panel_t >();
@@ -78,6 +81,7 @@ class workspace
     orbit::theme_t theme_;
     bool_t pretty_diff_ = true;
     bool_t theme_saved_ = true;
+    bool_t typography_saved_ = true;
     bool_t configured_ = false;
     bool_t show_github_ = false;
     std::unique_ptr< orbit::github_panel_t > github_ = std::make_unique< orbit::github_panel_t >();

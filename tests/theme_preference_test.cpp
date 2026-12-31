@@ -30,11 +30,13 @@ void_t exercise( orbit::core::path_in_t root )
 {
     auto const config = root / u8"local \u00fc";
     auto const file = config / "gitOrbit" / "theme.txt";
+    auto const typography = config / "gitOrbit" / "typography.txt";
 #if !defined( _WIN32 )
     check( setenv( "HOME", root.c_str(), 1 ) == 0, "Cannot isolate HOME" );
 #endif
     set_config_home( config );
     check( orbit::load_theme_preference() == orbit::theme_mode::dark &&
+               orbit::load_typography_preference() == orbit::typography_mode::modern &&
                !motor::filesystem::exists( config ),
         "Loading missing settings must be read-only" );
 
@@ -42,9 +44,28 @@ void_t exercise( orbit::core::path_in_t root )
                motor::filesystem::is_regular_file( file ) &&
                orbit::load_theme_preference() == orbit::theme_mode::light,
         "Light theme round trip" );
+    check( orbit::load_typography_preference() == orbit::typography_mode::modern &&
+               !motor::filesystem::exists( typography ),
+        "Existing color settings do not require a typography file" );
+    check( orbit::save_typography_preference( orbit::typography_mode::classic ) &&
+               motor::filesystem::is_regular_file( typography ) &&
+               orbit::load_typography_preference() == orbit::typography_mode::classic &&
+               orbit::load_theme_preference() == orbit::theme_mode::light,
+        "Classic typography preserves the light theme" );
     check( orbit::save_theme_preference( orbit::theme_mode::dark ) &&
-               orbit::load_theme_preference() == orbit::theme_mode::dark,
-        "Switch back to dark" );
+               orbit::load_theme_preference() == orbit::theme_mode::dark &&
+               orbit::load_typography_preference() == orbit::typography_mode::classic,
+        "Switch back to dark without changing typography" );
+    check( orbit::save_typography_preference( orbit::typography_mode::modern ) &&
+               orbit::load_typography_preference() == orbit::typography_mode::modern,
+        "Switch back to modern typography" );
+
+    std::ofstream( typography, std::ios::binary ) << "classic\r\n";
+    check( orbit::load_typography_preference() == orbit::typography_mode::classic,
+        "Classic typography with Windows line ending" );
+    std::ofstream( typography, std::ios::binary ) << "classic\nextra";
+    check( orbit::load_typography_preference() == orbit::typography_mode::modern,
+        "Malformed typography falls back to modern" );
 
     std::ofstream( file, std::ios::binary ) << "light\r\n";
     check( orbit::load_theme_preference() == orbit::theme_mode::light, "Windows line ending" );
@@ -55,6 +76,9 @@ void_t exercise( orbit::core::path_in_t root )
     check( !orbit::save_theme_preference( orbit::theme_mode::light ) &&
                orbit::load_theme_preference() == orbit::theme_mode::dark,
         "Unusable config directory" );
+    check( !orbit::save_typography_preference( orbit::typography_mode::classic ) &&
+               orbit::load_typography_preference() == orbit::typography_mode::modern,
+        "Unusable typography directory" );
 
     set_config_home( "relative" );
 #if !defined( _WIN32 )

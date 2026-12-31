@@ -103,7 +103,9 @@ void_t orbit::files_panel::draw_preview( orbit::theme_in_t theme )
         preview_.index( orbit::text_preview::format::file );
     }
 
+    ImGui::PushFont( theme.fonts.strong(), 0.f );
     ImGui::TextUnformatted( selected_.c_str() );
+    ImGui::PopFont();
     ImGui::SetItemTooltip( "%s", selected_.c_str() );
     ImGui::Separator();
 
@@ -123,7 +125,9 @@ void_t orbit::files_panel::draw_preview( orbit::theme_in_t theme )
         if( ImGui::BeginChild(
                 "File content", {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar ) )
         {
+            ImGui::PushFont( theme.fonts.code(), 0.f );
             preview_.draw( theme );
+            ImGui::PopFont();
         }
         ImGui::EndChild();
     }

@@ -47,8 +47,11 @@ void_t annotate( orbit::theme_in_t theme, orbit::core::history_in_t log,
                 if( ref.kind == orbit::core::ref_kind::tag ) label += "tag ";
                 label += ref.name;
             }
-            if( label.empty() || ImGui::CalcTextSize( label.c_str() ).x > size.x * .50f )
-                label = entry.head ? "HEAD" : entry.id.substr( 0, 7 );
+            bool_t const shorten =
+                label.empty() || ImGui::CalcTextSize( label.c_str() ).x > size.x * .50f;
+            if( shorten ) label = entry.head ? "HEAD" : entry.id.substr( 0, 7 );
+            bool_t const hash = shorten && !entry.head;
+            if( hash ) ImGui::PushFont( theme.fonts.code(), 0.f );
             auto const width = ImGui::CalcTextSize( label.c_str() ).x + 14.f;
             auto const gap = node.radius * ( entry.head || active ? 1.7f : 1.f ) + 12.f;
             for( int_t side = 0; side < 2; ++side )
@@ -88,6 +91,7 @@ void_t annotate( orbit::theme_in_t theme, orbit::core::history_in_t log,
                     label.c_str() );
                 break;
             }
+            if( hash ) ImGui::PopFont();
         }
     }
     if( hovered )

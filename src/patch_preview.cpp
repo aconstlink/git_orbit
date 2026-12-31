@@ -93,8 +93,10 @@ void_t orbit::patch_preview::draw_patch( orbit::theme_in_t theme, bool_ref_t pre
     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 6, 2 } );
     auto const actions = ImGui::CalcTextSize( "Pretty" ).x + ImGui::CalcTextSize( "Copy diff" ).x +
                          4.f * ImGui::GetStyle().FramePadding.x + 2.f * gap;
+    ImGui::PushFont( kind ? theme.fonts.strong() : theme.fonts.code(), 0.f );
     draw_title( theme, pretty_, label, color, kind,
         std::max( 0.f, ImGui::GetContentRegionAvail().x - actions ) );
+    ImGui::PopFont();
     ImGui::SameLine( 0, gap );
     ImGui::BeginDisabled( !pretty_.supported );
     bool_t const active = pretty && pretty_.supported;
@@ -120,10 +122,12 @@ void_t orbit::patch_preview::draw_patch( orbit::theme_in_t theme, bool_ref_t pre
     last_mode_ = focused;
     if( ImGui::BeginChild( id, {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar ) )
     {
+        ImGui::PushFont( theme.fonts.code(), 0.f );
         if( focused )
             draw_pretty( theme, !kind || pretty_.files > 1 );
         else
             draw( theme );
+        ImGui::PopFont();
     }
     ImGui::EndChild();
 }

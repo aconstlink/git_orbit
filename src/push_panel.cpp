@@ -208,8 +208,10 @@ void_t orbit::push_panel::draw_history( orbit::theme_in_t theme )
         {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
+            ImGui::PushFont( theme.fonts.code(), 0.f );
             ImGui::TextColored( theme.accent, "%.9s", commit.id.c_str() );
             if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "%s", commit.id.c_str() );
+            ImGui::PopFont();
             ImGui::TableNextColumn();
             ImGui::TextUnformatted( commit.subject.c_str() );
             if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "%s", commit.subject.c_str() );

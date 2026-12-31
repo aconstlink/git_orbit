@@ -1,6 +1,6 @@
 #pragma once
 
-#include <theme_preference.h>
+#include <typography.h>
 
 #include <motor/base/macros/typedef.h>
 #include <imgui.h>
@@ -13,6 +13,8 @@ using namespace motor::core::types;
 // roles across its panels so that Git states keep the same meaning everywhere.
 struct theme
 {
+    static constexpr float_t typography_button_width = 44.f;
+    orbit::typography_t fonts;
     orbit::theme_mode mode = orbit::theme_mode::dark;
     ImVec4 accent;
     ImVec4 muted;
@@ -31,6 +33,7 @@ struct theme
     ImVec4 on_action;
 
     void_t apply( orbit::theme_mode const preset );
+    orbit::typography_mode draw_typography( bool_t const saved ) const;
     void_t push_action( bool_t const use_secondary = false ) const;
     static void_t pop_action();
 };

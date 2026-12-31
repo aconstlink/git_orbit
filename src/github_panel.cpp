@@ -147,7 +147,7 @@ void_t orbit::github_panel::draw_sign_in( orbit::theme_in_t theme )
     if( ImGui::BeginChild( "Connect", { width, 0 }, ImGuiChildFlags_AlwaysUseWindowPadding ) )
     {
         ImGui::TextColored( theme.accent, "GITHUB" );
-        ImGui::PushFont( nullptr, 25 );
+        ImGui::PushFont( theme.fonts.strong(), 25 );
         ImGui::TextUnformatted( "Connect your account" );
         ImGui::PopFont();
         ImGui::TextWrapped(
@@ -253,7 +253,7 @@ orbit::core::path_t orbit::github_panel::draw_details(
     if( visible_.empty() ) return {};
     auto const & repo = catalog_.repositories[ selected_ ];
     ImGui::TextColored( theme.accent, "GITHUB REPOSITORY" );
-    ImGui::PushFont( nullptr, 23 );
+    ImGui::PushFont( theme.fonts.strong(), 23 );
     ImGui::TextWrapped( "%s", repo.full_name.c_str() );
     ImGui::PopFont();
     ImGui::TextDisabled( "%s", repo.visibility.c_str() );

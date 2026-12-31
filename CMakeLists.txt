@@ -27,7 +27,9 @@ if( GIT_ORBIT_BUILD_APP )
         src/main.cpp
         src/workspace.cpp src/workspace.h
         src/theme.cpp src/theme.h
-        src/theme_preference.cpp src/theme_preference.h
+        src/typography.cpp src/typography.h
+        src/theme_preference.cpp src/theme_preference.h src/preferences.hpp
+        src/favorites.cpp src/favorites.h
         src/checkout_switcher.cpp src/checkout_switcher.h
         src/changes_panel.cpp src/changes_panel.h
         src/history_panel.cpp src/history_panel.h
@@ -143,12 +145,22 @@ if( BUILD_TESTING )
     target_link_libraries( orbit_pretty_tests PRIVATE orbit::core )
     add_test( NAME pretty_diff COMMAND orbit_pretty_tests )
 
+    add_executable( orbit_favorites_tests tests/favorites_test.cpp src/favorites.cpp )
+    target_include_directories( orbit_favorites_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+    target_link_libraries( orbit_favorites_tests PRIVATE orbit::core )
+    add_test( NAME favorites COMMAND orbit_favorites_tests )
+
     add_executable( orbit_theme_tests tests/theme_preference_test.cpp src/theme_preference.cpp )
     target_include_directories( orbit_theme_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
     target_link_libraries( orbit_theme_tests PRIVATE orbit::core )
     add_test( NAME theme_preference COMMAND orbit_theme_tests )
 
     if( GIT_ORBIT_BUILD_APP )
+        add_executable( orbit_typography_tests tests/typography_test.cpp src/typography.cpp )
+        target_include_directories( orbit_typography_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+        target_link_libraries( orbit_typography_tests PRIVATE orbit::core imgui )
+        add_test( NAME typography COMMAND orbit_typography_tests )
+
         add_executable( orbit_color_tests tests/theme_colors_test.cpp src/theme.cpp )
         target_include_directories( orbit_color_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
         target_link_libraries( orbit_color_tests PRIVATE orbit::core imgui )

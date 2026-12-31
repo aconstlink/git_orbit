@@ -1,76 +1,47 @@
 #include <theme_preference.h>
+#include <preferences.hpp>
 
-#include <motor/std/filesystem>
-
-#include <array>
-#include <cstdlib>
-#include <fstream>
-#include <string>
 #include <string_view>
 
 namespace
 {
 using namespace motor::core::types;
 
-motor::filesystem::path preference_file()
-{
-    motor::filesystem::path base;
-#if defined( _WIN32 )
-    std::size_t size = 0;
-    if( _wgetenv_s( &size, nullptr, 0, L"LOCALAPPDATA" ) != 0 || size == 0 ) return {};
+constexpr char_cptr_t theme_file = "theme.txt";
+constexpr char_cptr_t typography_file = "typography.txt";
 
-    std::wstring directory( size, L'\0' );
-    if( _wgetenv_s( &size, directory.data(), directory.size(), L"LOCALAPPDATA" ) != 0 ) return {};
-    base = directory.c_str();
-#else
-    if( auto const config = std::getenv( "XDG_CONFIG_HOME" ) ) base = config;
-    if( !base.is_absolute() )
-    {
-        auto const home = std::getenv( "HOME" );
-        if( !home ) return {};
-        base = motor::filesystem::path( home ) / ".config";
-    }
-#endif
-    // A relative path could put user settings inside a checkout.
-    if( !base.is_absolute() ) return {};
-    return base / "gitOrbit" / "theme.txt";
+bool_t preference_is( char_cptr_t const name, std::string_view const expected )
+{
+    auto const data = orbit::preferences::read( name, 16 );
+    std::string_view value = data;
+    if( value.ends_with( "\r\n" ) )
+        value.remove_suffix( 2 );
+    else if( value.ends_with( '\n' ) )
+        value.remove_suffix( 1 );
+    return value == expected;
 }
 } // namespace
 
 orbit::theme_mode orbit::load_theme_preference()
 {
-    auto const file = preference_file();
-    std::error_code ec;
-    if( file.empty() ||
-        !motor::filesystem::is_regular_file( motor::filesystem::symlink_status( file, ec ) ) )
-        return orbit::theme_mode::dark;
-
-    // Bound the read even when the file contains unrelated data.
-    std::ifstream input( file, std::ios::binary );
-    std::array< char_t, 8 > bytes{};
-    input.read( bytes.data(), bytes.size() );
-    std::string_view const value( bytes.data(), std::size_t( input.gcount() ) );
-    if( input.eof() && ( value == "light" || value == "light\n" || value == "light\r\n" ) )
-        return orbit::theme_mode::light;
-    return orbit::theme_mode::dark;
+    return preference_is( theme_file, "light" ) ? orbit::theme_mode::light
+                                                : orbit::theme_mode::dark;
 }
 
 bool_t orbit::save_theme_preference( orbit::theme_mode const mode )
 {
-    auto const file = preference_file();
-    if( file.empty() ) return false;
+    return orbit::preferences::write(
+        theme_file, mode == orbit::theme_mode::light ? "light\n" : "dark\n" );
+}
 
-    std::error_code ec;
-    motor::filesystem::create_directories( file.parent_path(), ec );
-    if( ec ) return false;
+orbit::typography_mode orbit::load_typography_preference()
+{
+    return preference_is( typography_file, "classic" ) ? orbit::typography_mode::classic
+                                                       : orbit::typography_mode::modern;
+}
 
-    auto const status = motor::filesystem::symlink_status( file, ec );
-    if( status.type() != motor::filesystem::file_type::not_found &&
-        !motor::filesystem::is_regular_file( status ) )
-        return false;
-
-    std::ofstream output( file, std::ios::binary );
-    output << ( mode == orbit::theme_mode::light ? "light\n" : "dark\n" );
-    output.close();
-    return output.good();
+bool_t orbit::save_typography_preference( orbit::typography_mode const mode )
+{
+    return orbit::preferences::write(
+        typography_file, mode == orbit::typography_mode::classic ? "classic\n" : "modern\n" );
 }
