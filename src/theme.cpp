@@ -32,6 +32,8 @@ void_t orbit::theme::apply( orbit::theme_mode const preset )
     negative = color( 0xff9191, 0xb0243b );
     staged_header = color( 0x184241, 0xd9f2ea );
     worktree_header = color( 0x453526, 0xffefd7 );
+    diff_added = color( 0x173d32, 0xd6f5df );
+    diff_removed = color( 0x492631, 0xffdfe3 );
     transcript = color( 0x0a0e15, 0xf3f7fb );
     primary = color( 0x176659, 0x096657 );
     primary_hovered = color( 0x197769, 0x087564 );

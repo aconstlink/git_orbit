@@ -1,5 +1,7 @@
 #pragma once
 
+#include <panel_reader.hpp>
+#include <text_preview.h>
 #include <theme.h>
 
 #include <orbit/core/changes.h>
@@ -48,11 +50,9 @@ class changes_panel
         std::size_t anchor = std::string_view::npos;
     };
 
-    struct patch
+    struct patch : orbit::text_preview_t
     {
-        motor::string_t text;
-        motor::vector< std::size_t > lines;
-        bool_t failed = false;
+        motor::string_t error;
     };
 
     void_t start( action const operation );
@@ -84,8 +84,7 @@ class changes_panel
     orbit::core::change_kind selected_kind_ = orbit::core::change_kind::staged;
     motor::string_t selected_path_;
     patch preview_;
-    std::stop_source cancel_preview_;
-    std::future< patch > reading_;
+    orbit::panel_reader< patch > reading_;
 };
 motor_typedef( changes_panel );
 } // namespace orbit

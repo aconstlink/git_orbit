@@ -119,13 +119,23 @@ void_t orbit::core::detail::transcript::drain( motor::string_ref_t destination )
 }
 
 orbit::core::git_result_t orbit::core::run_git( orbit::core::path_in_t working_directory,
-    motor::vector< motor::string_t > const & arguments, std::stop_token const & stop )
+    motor::vector< motor::string_t > const & arguments, std::stop_token const & stop,
+    std::size_t const output_limit )
 {
     auto const log = current_observer();
     orbit::core::git_result_t result;
     auto const status = orbit::core::stream_git( working_directory, arguments,
         [ & ]( bool_t const error, std::string_view const chunk )
-    { ( error ? result.error : result.output ).append( chunk ); }, stop );
+    {
+        if( error )
+        {
+            result.error.append( chunk );
+            return;
+        }
+        auto const room = output_limit - result.output.size();
+        if( chunk.size() > room ) result.truncated = true;
+        result.output.append( chunk.substr( 0, room ) );
+    }, stop );
 
     if( log )
     {

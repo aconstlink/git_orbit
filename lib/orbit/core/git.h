@@ -14,6 +14,7 @@ struct git_result
     int_t exit_code = -1;
     motor::string_t output;
     motor::string_t error;
+    bool_t truncated = false;
 };
 motor_typedef( git_result );
 
@@ -27,8 +28,10 @@ ORBIT_CORE_API orbit::core::git_result_t stream_git( orbit::core::path_in_t work
     motor::vector< motor::string_t > const & arguments, orbit::core::git_stream_t const & stream,
     std::stop_token const & stop = {} );
 
-// Captures stdout (including NUL bytes) and stderr separately. A negative
-// exit code denotes a launch, cancellation or I/O failure in the runner.
+// Captures stdout (including NUL bytes) and stderr separately. Cap retained
+// stdout for previews, but still drain both pipes and record Git's exit code.
+// A negative exit code denotes a launch, cancellation or I/O failure in the runner.
 ORBIT_CORE_API orbit::core::git_result_t run_git( orbit::core::path_in_t working_directory,
-    motor::vector< motor::string_t > const & arguments, std::stop_token const & stop = {} );
+    motor::vector< motor::string_t > const & arguments, std::stop_token const & stop = {},
+    std::size_t const output_limit = std::string_view::npos );
 } // namespace orbit::core

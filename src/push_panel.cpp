@@ -269,14 +269,14 @@ void_t orbit::push_panel::confirm( orbit::theme_in_t theme )
     ImGui::EndPopup();
 }
 
-bool_t orbit::push_panel::draw( orbit::theme_in_t theme )
+bool_t orbit::push_panel::draw( orbit::theme_in_t theme, char_cptr_t const back_label )
 {
     bool_t const refresh = finish();
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted( "Push preview" );
     if( ImGui::GetContentRegionAvail().x > 345.f ) ImGui::SameLine();
     ImGui::BeginDisabled( busy() );
-    if( ImGui::Button( "Back to changes" ) ) close();
+    if( ImGui::Button( back_label ) ) close();
     ImGui::SameLine();
     if( ImGui::Button( "Refresh" ) )
     {

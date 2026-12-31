@@ -22,7 +22,12 @@ if( GIT_ORBIT_BUILD_APP )
         src/workspace.cpp src/workspace.h
         src/theme.cpp src/theme.h
         src/theme_preference.cpp src/theme_preference.h
+        src/checkout_switcher.cpp src/checkout_switcher.h
         src/changes_panel.cpp src/changes_panel.h
+        src/history_panel.cpp src/history_panel.h
+        src/files_panel.cpp src/files_panel.h
+        src/panel_reader.hpp
+        src/text_preview.cpp src/text_preview.h
         src/push_panel.cpp src/push_panel.h
         src/github_panel.cpp src/github_panel.h
         src/github_http.h
@@ -79,6 +84,18 @@ if( BUILD_TESTING )
     target_link_libraries( orbit_stage_tests PRIVATE orbit::core )
     add_test( NAME git_stage COMMAND orbit_stage_tests )
 
+    add_executable( orbit_history_tests tests/history_test.cpp )
+    target_link_libraries( orbit_history_tests PRIVATE orbit::core )
+    add_test( NAME git_history COMMAND orbit_history_tests )
+
+    add_executable( orbit_files_tests tests/files_test.cpp )
+    target_link_libraries( orbit_files_tests PRIVATE orbit::core )
+    add_test( NAME git_files COMMAND orbit_files_tests )
+
+    add_executable( orbit_submodules_tests tests/submodules_test.cpp )
+    target_link_libraries( orbit_submodules_tests PRIVATE orbit::core )
+    add_test( NAME git_submodules COMMAND orbit_submodules_tests )
+
     add_executable( orbit_console_tests tests/console_test.cpp )
     target_link_libraries( orbit_console_tests PRIVATE orbit::core )
     add_test( NAME console_commands COMMAND orbit_console_tests )
@@ -100,5 +117,5 @@ if( BUILD_TESTING )
     endif()
 
     set_tests_properties( git_status git_push github_catalog github_remotes
-        git_stage console_commands git_terminal PROPERTIES TIMEOUT 90 )
+        git_stage git_history git_files git_submodules console_commands git_terminal PROPERTIES TIMEOUT 90 )
 endif()

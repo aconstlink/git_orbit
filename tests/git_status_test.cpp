@@ -150,7 +150,12 @@ void_t test_changes( orbit::core::path_in_t root )
     check( preview.exit_code == 0 && preview.output.find( "+original" ) != preview.output.npos,
         "Untracked file preview" );
 
+    auto const untracked = status;
     status = toggle( root, status, orbit::core::change_kind::untracked, name );
+    auto const outdated =
+        orbit::core::read_diff( root, untracked, orbit::core::change_kind::untracked, name );
+    check( outdated.exit_code != 0 && outdated.output.empty(),
+        "A stale untracked selection cannot preview an already staged file" );
     check( status.staged == motor::vector< motor::string_t >{ name } &&
                status.untracked == motor::vector< motor::string_t >{ other },
         "Stage only the literal path" );
@@ -228,6 +233,11 @@ void_t test_changes( orbit::core::path_in_t root )
 
     git( root, { "mv", "--", other, "moved.txt" } );
     status = orbit::core::read_status( root );
+    auto const rename =
+        orbit::core::read_diff( root, status, orbit::core::change_kind::staged, "moved.txt" );
+    check(
+        rename.exit_code == 0 && rename.output.find( "rename to moved.txt" ) != rename.output.npos,
+        "A staged rename preview includes both endpoints" );
     status = toggle( root, status, orbit::core::change_kind::staged, "moved.txt" );
     check( status.staged.empty() && status.unstaged.size() == 2 &&
                status.untracked == motor::vector< motor::string_t >{ "moved.txt" },

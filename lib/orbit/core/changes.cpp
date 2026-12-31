@@ -91,9 +91,11 @@ orbit::core::git_result_t orbit::core::read_diff( orbit::core::path_in_t root,
     std::stop_token const & stop )
 {
     if( path.empty() ) return failure( "Select a file to review." );
-    auto const error =
-        check_review( orbit::core::read_status( root, stop ), reviewed, { { kind, path } } );
-    if( !error.empty() ) return failure( error );
+    // A preview reads the selected side directly. A whole-checkout status here
+    // would visit every submodule on each click. Writes still validate the index.
+    if( !reviewed.error.empty() ) return failure( reviewed.error );
+    if( !contains( reviewed, kind, path ) || path.ends_with( '/' ) )
+        return failure( "Select a file from the current change list." );
 
     motor::vector< motor::string_t > args{ "--git-dir=.git", "--work-tree=.", "--literal-pathspecs",
         "--no-optional-locks", "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff",
@@ -101,6 +103,17 @@ orbit::core::git_result_t orbit::core::read_diff( orbit::core::path_in_t root,
 
     if( kind == orbit::core::change_kind::untracked )
     {
+        // --no-index accepts arbitrary filesystem paths. Check the exact name
+        // first, in case the entry became tracked, ignored or a directory.
+        auto const other = orbit::core::run_git( root,
+            { "--git-dir=.git", "--work-tree=.", "--literal-pathspecs", "--no-optional-locks", "-c",
+                "core.fsmonitor=false", "ls-files", "-z", "--others", "--exclude-standard", "--",
+                path },
+            stop );
+        if( other.exit_code != 0 ) return other;
+        if( other.output != path + '\0' )
+            return failure( "The file is no longer untracked. Refresh the change list." );
+
         args.emplace_back( "--no-index" );
         args.emplace_back( "--" );
         args.emplace_back( "/dev/null" );
@@ -124,6 +137,8 @@ orbit::core::git_result_t orbit::core::read_diff( orbit::core::path_in_t root,
     {
         result.exit_code = 0;
     }
+    if( result.exit_code == 0 && result.output.empty() )
+        return failure( "No diff remains for this entry. Refresh the change list." );
     return result;
 }
 

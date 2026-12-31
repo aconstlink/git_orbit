@@ -21,6 +21,8 @@ struct theme
     ImVec4 negative;
     ImVec4 staged_header;
     ImVec4 worktree_header;
+    ImVec4 diff_added;
+    ImVec4 diff_removed;
     ImVec4 transcript;
     ImVec4 primary;
     ImVec4 primary_hovered;

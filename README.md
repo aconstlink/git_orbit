@@ -2,11 +2,41 @@
 
 I am trying to make a nice git client using ChatGPT and my game engine motor in C++20.
 
-gitOrbit starts in **Local**. Enter the folder that holds your
-repositories and press **Scan** or Enter. Filter by name and select an entry to
-review its changes. Right-click a repository in the list and choose
-**Copy working directory** to copy its full path without switching checkouts.
+gitOrbit starts in **Local**. Open **Repositories** (Ctrl+0), enter a
+folder and press **Scan** or Enter. Filter by name and select an entry
+to return to the last detail view. Right-click a repository and choose
+**Copy working directory** to copy its path without switching checkouts.
 Passing a single repository folder shows that repository alone.
+
+## Local views
+
+The four icons on the left switch the main view. Hover for the name and
+shortcut. The repository, filter, checked paths and commit draft stay in
+place when you switch views within a checkout.
+
+| View | Shortcut | What you can do |
+| --- | --- | --- |
+| Repositories | Ctrl+0 | Scan a folder, filter the local list and choose a repository. |
+| Changes | Ctrl+1 | Review local changes, stage, unstage and commit. |
+| History | Ctrl+2 | Select one of the latest 100 commits reachable from HEAD to inspect its diff. Merge commits are compared with the first parent. |
+| Files | Ctrl+3 | Expand folders and select a file to read its current working copy, including local edits. The tree includes tracked files and untracked files that Git does not ignore. |
+
+History shows up to 1 MiB per patch. Files previews regular text files up to
+1 MiB. Binary files, links and submodule folders have no text preview.
+Choose **Refresh** from the active repository menu to pick up external changes.
+
+## Switch between a repository and its submodules
+
+Click the active repository name above Changes, History or Files. Choose an
+initialized submodule or one of its parents to open **Changes** there.
+Each level lists its direct submodules by path. Discovery reads the local
+Git index and leaves missing checkouts alone.
+
+The adjacent arrow button opens the named checkout. With one submodule you
+can use it immediately. With several, choose one from the menu first. The
+button and **Alt+Left** then switch between the parent and the last submodule
+you visited. The console, history, file browser and Git operations follow
+the selected checkout.
 
 ## Appearance
 
@@ -38,14 +68,17 @@ Push uses Git's own credential handling independently of this sign-in.
 ## Review and commit changes
 
 The file list loads the selected checkout in the background. After editing
-files or staging in another client, right-click the repository in the local
-list and choose **Refresh**. This selects the checkout and reloads its status.
+files or staging in another client, use **Refresh** in the active repository
+menu or the context menu in **Repositories**.
 **Scan** also rediscovers repositories. Hover over a long path to see its full name.
 
-Select a file row to see its colorized diff. Use **Diff** above the list
-to hide or reopen the preview. The button is highlighted
-when the preview is open. Drag the divider to resize it. Narrow windows put
-the diff below the list. **Copy diff** copies the selected patch.
+Select a file row to review its diff. Changes and History show additions
+on green and deletions on red, with Git's `+` and `-` markers in front of the
+code. **Copy diff** copies the original patch.
+
+Use **Diff** above the list to hide or reopen the preview. The button is
+highlighted when the preview is open. Drag the divider to resize it. Narrow
+windows put the diff below the list.
 
 1. Choose the section you want to inspect. **Staged** compares HEAD with
    the index. **Working tree** contains **Unstaged** changes relative to the
@@ -109,8 +142,8 @@ helper and review console output before sharing it.
 
 ## Preview and push a branch
 
-1. Right-click a repository in the local list and choose **Push preview**.
-   This selects that checkout. Check the local branch, its tip, the remote
+1. Choose **Push preview** from the active repository menu or right-click
+   a checkout in **Repositories**. Check the local branch, its tip, the remote
    name and destination branch. The list compares local commits
    with the last known remote-tracking ref. Use **Previous** and **Next** to
    review more than 100 commits.
@@ -140,8 +173,8 @@ Run these commands in PowerShell from the checkout root.
 ```powershell
 git submodule update --init --recursive
 cmake -S . -B build -A x64
-cmake --build build --config Release --target git_orbit orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_console_tests orbit_terminal_tests orbit_theme_tests orbit_color_tests --parallel 2
-ctest --test-dir build -C Release --output-on-failure -R "^(repository_scan|git_status|git_push|github_catalog|github_remotes|git_stage|console_commands|git_terminal|theme_preference|theme_colors)$"
+cmake --build build --config Release --target git_orbit orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_theme_tests orbit_color_tests --parallel 2
+ctest --test-dir build -C Release --output-on-failure -R "^(repository_scan|git_status|git_push|github_catalog|github_remotes|git_stage|git_history|git_files|git_submodules|console_commands|git_terminal|theme_preference|theme_colors)$"
 .\build\bin\Release\gitOrbit.exe ..
 ```
 
@@ -174,7 +207,7 @@ The GitHub tests use sample responses and local Git fixtures without credentials
 
 ```powershell
 cmake -S . -B build-core -A x64 -DGIT_ORBIT_BUILD_APP=OFF
-cmake --build build-core --target orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_console_tests orbit_terminal_tests orbit_theme_tests --config Release
+cmake --build build-core --target orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_theme_tests --config Release
 ctest --test-dir build-core -C Release --output-on-failure
 ```
 
@@ -184,7 +217,12 @@ ctest --test-dir build-core -C Release --output-on-failure
 - [workspace.cpp](src/workspace.cpp) renders the ImGui interface.
 - [theme.cpp](src/theme.cpp) defines both palettes, including Git colors and action buttons.
 - [theme_preference.cpp](src/theme_preference.cpp) stores the per-user light or dark setting.
+- [checkout_switcher.cpp](src/checkout_switcher.cpp) switches between a checkout and its submodules.
 - [changes_panel.cpp](src/changes_panel.cpp) shows diffs, file actions and the commit editor.
+- [history_panel.cpp](src/history_panel.cpp) presents commits and the selected patch.
+- [files_panel.cpp](src/files_panel.cpp) presents the project tree and a read-only file preview.
+- [panel_reader.hpp](src/panel_reader.hpp) keeps only the newest pending preview request.
+- [text_preview.cpp](src/text_preview.cpp) draws visible lines of files and diffs.
 - [console_panel.cpp](src/console_panel.cpp) draws the prompt, controls and selectable transcript.
 - [push_panel.cpp](src/push_panel.cpp) manages destination selection, review, confirmation and progress.
 - [github_panel.cpp](src/github_panel.cpp) manages sign-in, filtering and local checkout selection.
@@ -196,12 +234,18 @@ ctest --test-dir build-core -C Release --output-on-failure
 - [git.cpp](lib/orbit/core/git.cpp) captures UI requests and records their results.
 - [console.cpp](lib/orbit/core/console.cpp) parses console arguments and filters sensitive lines.
 - [terminal.cpp](lib/orbit/core/terminal.cpp) runs commands, streams output and keeps session history.
+- [submodules.cpp](lib/orbit/core/submodules.cpp) discovers initialized submodules from index entries.
 - [status.cpp](lib/orbit/core/status.cpp) reads NUL-delimited Git status records.
 - [changes.cpp](lib/orbit/core/changes.cpp) checks the reviewed index, reads diffs and runs stage, unstage and commit operations.
+- [history.cpp](lib/orbit/core/history.cpp) reads the commit log and patches.
+- [files.cpp](lib/orbit/core/files.cpp) lists project paths and reads bounded working copies.
 - [push.cpp](lib/orbit/core/push.cpp) compares refs, checks the reviewed target and pushes one branch.
 - [status_loader.hpp](lib/orbit/core/status_loader.hpp) manages background requests and cancellation.
 - [git_status_test.cpp](tests/git_status_test.cpp) tests status, diffs, staging, commits and selection changes with disposable checkouts.
 - [git_stage_test.cpp](tests/git_stage_test.cpp) tests multi-file staging and stale selections.
+- [history_test.cpp](tests/history_test.cpp) tests empty branches, root commits, merges and patch limits.
+- [files_test.cpp](tests/files_test.cpp) tests the project tree and working copy previews.
+- [submodules_test.cpp](tests/submodules_test.cpp) tests local submodule discovery, paths and detached HEAD.
 - [console_test.cpp](tests/console_test.cpp) checks argument parsing and secret filtering.
 - [terminal_test.cpp](tests/terminal_test.cpp) verifies UI logging and command execution across checkouts.
 - [git_push_test.cpp](tests/git_push_test.cpp) tests first pushes, follow-ups and rejections against local bare remotes.

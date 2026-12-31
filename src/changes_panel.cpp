@@ -32,14 +32,6 @@ ImVec4 change_color( orbit::theme_in_t theme, orbit::core::change_kind const kin
     return theme.info;
 }
 
-ImVec4 diff_color( orbit::theme_in_t theme, std::string_view const line )
-{
-    if( line.starts_with( "@@" ) ) return theme.info;
-    if( line.starts_with( '+' ) ) return theme.accent;
-    if( line.starts_with( '-' ) ) return theme.negative;
-    return ImGui::GetStyleColorVec4( ImGuiCol_Text );
-}
-
 // Match the icon to the actual position of the preview pane.
 void_t draw_split_icon( bool_t const stacked, bool_t const visible )
 {
@@ -198,38 +190,20 @@ bool_t orbit::changes_panel::finish()
 
 void_t orbit::changes_panel::invalidate_diff()
 {
-    cancel_preview_.request_stop();
+    reading_.cancel();
     preview_ = {};
     reset_scroll_ = true;
 }
 
 void_t orbit::changes_panel::read_selection()
 {
-    // Do not replace a running async future. Its destructor would wait for Git.
-    // Reap the cancelled read first, then launch only the most recent selection.
-    if( reading_.valid() )
-    {
-        if( reading_.wait_for( std::chrono::seconds( 0 ) ) != std::future_status::ready ) return;
+    if( auto result = reading_.take() ) preview_ = std::move( *result );
+    if( busy() || reading_.busy() || !show_diff_ || selected_path_.empty() ||
+        !preview_.text.empty() || !preview_.error.empty() )
+        return;
 
-        patch result;
-        try
-        {
-            result = reading_.get();
-        } catch( std::exception const & error )
-        {
-            result.failed = true;
-            result.text = error.what();
-        }
-
-        if( !cancel_preview_.stop_requested() ) preview_ = std::move( result );
-    }
-
-    if( busy() || !show_diff_ || selected_path_.empty() || !preview_.text.empty() ) return;
-
-    cancel_preview_ = std::stop_source{};
-    reading_ = std::async( std::launch::async,
-        [ root = root_, reviewed = status_, kind = selected_kind_, path = selected_path_,
-            stop = cancel_preview_.get_token() ]()
+    reading_.request( [ root = root_, reviewed = status_, kind = selected_kind_,
+                          path = selected_path_ ]( std::stop_token const & stop )
     {
         auto diff = orbit::core::read_diff( root, *reviewed, kind, path, stop );
         patch result;
@@ -237,22 +211,14 @@ void_t orbit::changes_panel::read_selection()
 
         if( diff.exit_code != 0 )
         {
-            result.failed = true;
-            result.text = std::move( diff.error );
-            if( result.text.empty() ) result.text = "Could not read the file diff.";
+            result.error = std::move( diff.error );
+            if( result.error.empty() ) result.error = "Could not read the file diff.";
             return result;
         }
 
         result.text = std::move( diff.output );
         if( result.text.empty() ) result.text = "No textual differences.";
-
-        for( std::size_t pos = 0; pos < result.text.size() && !stop.stop_requested(); )
-        {
-            result.lines.push_back( pos );
-            auto const end = result.text.find( '\n', pos );
-            if( end == result.text.npos ) break;
-            pos = end + 1;
-        }
+        result.index( orbit::text_preview::format::patch, stop );
         return result;
     } );
 }
@@ -605,17 +571,17 @@ void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme )
     ImGui::SameLine();
     ImGui::SetCursorPosX(
         ImGui::GetCursorPosX() + std::max( 0.f, ImGui::GetContentRegionAvail().x - button_width ) );
-    ImGui::BeginDisabled( preview_.failed || preview_.text.empty() );
+    ImGui::BeginDisabled( !preview_.error.empty() || preview_.text.empty() );
     if( ImGui::SmallButton( "Copy diff" ) ) ImGui::SetClipboardText( preview_.text.c_str() );
     ImGui::EndDisabled();
     ImGui::TextUnformatted( selected_path_.c_str() );
     if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "%s", selected_path_.c_str() );
     ImGui::Separator();
 
-    if( preview_.failed )
+    if( !preview_.error.empty() )
     {
         ImGui::PushStyleColor( ImGuiCol_Text, theme.negative );
-        ImGui::TextWrapped( "%s", preview_.text.c_str() );
+        ImGui::TextWrapped( "%s", preview_.error.c_str() );
         ImGui::PopStyleColor();
         return;
     }
@@ -633,29 +599,7 @@ void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme )
     if( ImGui::BeginChild(
             "Patch", {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar ) )
     {
-        ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 0, 3 } );
-        ImGuiListClipper clipper;
-        clipper.Begin( int_t( preview_.lines.size() ) );
-        while( clipper.Step() )
-        {
-            for( int_t i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i )
-            {
-                auto const offset = preview_.lines[ i ];
-                auto const end = i + 1 < int_t( preview_.lines.size() )
-                                     ? preview_.lines[ i + 1 ] - 1
-                                     : preview_.text.size();
-                std::string_view line( preview_.text.data() + offset, end - offset );
-                if( line.ends_with( '\n' ) ) line.remove_suffix( 1 );
-                if( line.ends_with( '\r' ) ) line.remove_suffix( 1 );
-                ImGui::PushStyleColor( ImGuiCol_Text, diff_color( theme, line ) );
-                if( line.empty() )
-                    ImGui::NewLine();
-                else
-                    ImGui::TextUnformatted( line.data(), line.data() + line.size() );
-                ImGui::PopStyleColor();
-            }
-        }
-        ImGui::PopStyleVar();
+        preview_.draw( theme );
     }
     ImGui::EndChild();
 }

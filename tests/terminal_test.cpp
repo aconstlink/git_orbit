@@ -135,10 +135,17 @@ void_t test_ui( orbit::core::terminal_ref_t terminal, orbit::core::path_in_t pat
             { orbit::core::change_kind::untracked, "two.txt" } } );
     check( staged.exit_code == 0, "Stage both paths through the UI API" );
     auto const after = orbit::core::read_status( path );
+    terminal.poll();
+    auto const start = terminal.text().size();
     auto const diff =
         orbit::core::read_diff( path, after, orbit::core::change_kind::staged, "two.txt" );
     check( diff.exit_code == 0 && diff.output.find( "fixture-payload" ) != diff.output.npos,
         "UI diff should return the staged file" );
+    terminal.poll();
+    auto const preview = terminal.text().substr( start );
+    check( preview.find( "UI  git diff " ) != preview.npos &&
+               preview.find( "UI  git status " ) == preview.npos,
+        "Opening a tracked patch must not start another worktree scan" );
     check( orbit::core::commit_index( path, after, "Title marker\n\nBody marker" ).exit_code == 0,
         "Commit the disposable index" );
 

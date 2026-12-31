@@ -26,8 +26,8 @@ class push_panel
     {
         return reading_.valid() || pushing_.valid();
     }
-    // Return true after a push or when returning to the Changes panel.
-    bool_t draw( orbit::theme_in_t theme );
+    // Return true after a push or when returning to the previous panel.
+    bool_t draw( orbit::theme_in_t theme, char_cptr_t const back_label );
 
   private:
 

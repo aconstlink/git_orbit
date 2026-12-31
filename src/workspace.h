@@ -1,8 +1,11 @@
 #pragma once
 
 #include <changes_panel.h>
+#include <checkout_switcher.h>
 #include <console_panel.h>
+#include <files_panel.h>
 #include <github_panel.h>
+#include <history_panel.h>
 #include <push_panel.h>
 #include <theme.h>
 
@@ -16,6 +19,14 @@ namespace orbit
 {
 using namespace motor::core::types;
 
+enum class local_view
+{
+    repositories,
+    changes,
+    history,
+    files
+};
+
 class workspace
 {
   public:
@@ -25,14 +36,17 @@ class workspace
 
     bool_t status_pending() const noexcept
     {
-        return !selection_.empty() && !changes_.loaded();
+        return !checkout_.empty() && !changes_.loaded();
     }
 
   private:
 
     void_t refresh();
     void_t select_repository( orbit::core::repository_in_t repo );
+    void_t load_checkout();
+    void_t navigate( orbit::local_view const next );
     void_t draw_local();
+    void_t draw_navigation();
     void_t draw_list();
     void_t draw_content();
     void_t command_finished( orbit::core::path_in_t path );
@@ -40,10 +54,14 @@ class workspace
 
     std::array< char_t, 4096 > folder_{};
     orbit::core::scan_result_t scan_;
-    motor::string_t selection_;
+    orbit::checkout_switcher_t checkout_;
     std::unique_ptr< orbit::console_panel_t > console_ =
         std::make_unique< orbit::console_panel_t >();
+    orbit::local_view view_ = orbit::local_view::changes;
+    orbit::local_view last_detail_ = orbit::local_view::changes;
     orbit::changes_panel_t changes_;
+    orbit::history_panel_t history_;
+    orbit::files_panel_t files_;
     orbit::push_panel_t push_;
 
     // Motor moves the app during startup. The worker needs a stable address.

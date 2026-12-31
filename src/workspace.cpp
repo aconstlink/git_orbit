@@ -100,6 +100,60 @@ bool_t draw_theme_switch( orbit::theme_in_t theme, bool_t const saved )
     return changed;
 }
 
+// The navigation glyphs use logical coordinates like the toolbar and the diff toggle.
+void_t draw_view_icon( orbit::local_view const view, ImVec2 const center, ImU32 const color )
+{
+    auto * draw = ImGui::GetWindowDrawList();
+    auto const point = [ center ]( float_t const x, float_t const y )
+    {
+        return ImVec2( center.x + x, center.y + y );
+    };
+    constexpr float_t stroke = 1.8f;
+    switch( view )
+    {
+    case orbit::local_view::repositories:
+        // Bound notebook with a ribbon bookmark.
+        draw->AddRect( point( -8, -10 ), point( 8, 10 ), color, 2.f, stroke );
+        draw->AddLine( point( -8, 5 ), point( 8, 5 ), color, stroke );
+        draw->AddLine( point( -4, -10 ), point( -4, 5 ), color, stroke );
+        draw->PathLineTo( point( 0, 5 ) );
+        draw->PathLineTo( point( 0, 11 ) );
+        draw->PathLineTo( point( 2, 9 ) );
+        draw->PathLineTo( point( 4, 11 ) );
+        draw->PathLineTo( point( 4, 5 ) );
+        draw->PathStroke( color, stroke );
+        break;
+    case orbit::local_view::changes:
+        draw->AddRect( point( -8, -10 ), point( 8, 10 ), color, 3.f, stroke );
+        draw->AddLine( point( -4, -4 ), point( 4, -4 ), color, stroke );
+        draw->AddLine( point( 0, -8 ), point( 0, 0 ), color, stroke );
+        draw->AddLine( point( -4, 5 ), point( 4, 5 ), color, stroke );
+        break;
+    case orbit::local_view::history:
+        draw->PathArcTo( center, 9.5f, -2.94f, 2.45f, 32 );
+        draw->PathStroke( color, stroke );
+        draw->PathLineTo( point( -10, -8 ) );
+        draw->PathLineTo( point( -10, -1 ) );
+        draw->PathLineTo( point( -3, -1 ) );
+        draw->PathStroke( color, stroke );
+        draw->PathLineTo( point( 0, -5 ) );
+        draw->PathLineTo( center );
+        draw->PathLineTo( point( 4, 3 ) );
+        draw->PathStroke( color, stroke );
+        break;
+    case orbit::local_view::files:
+        draw->PathLineTo( point( -10, 8 ) );
+        draw->PathLineTo( point( -10, -8 ) );
+        draw->PathLineTo( point( -3, -8 ) );
+        draw->PathLineTo( point( 0, -5 ) );
+        draw->PathLineTo( point( 10, -5 ) );
+        draw->PathLineTo( point( 10, 8 ) );
+        draw->PathStroke( color, stroke, ImDrawFlags_Closed );
+        draw->AddLine( point( -10, -1 ), point( 10, -1 ), color, stroke );
+        break;
+    }
+}
+
 // Orbital mark in the application toolbar.
 void_t draw_planet( ImVec2 const center, float_t const r )
 {
@@ -145,6 +199,7 @@ orbit::workspace::workspace( orbit::core::path_in_t root )
     auto const path = utf8( root );
     if( path.size() >= folder_.size() )
     {
+        view_ = orbit::local_view::repositories;
         scan_.error = "Folder path is too long.";
         return;
     }
@@ -162,7 +217,9 @@ void_t orbit::workspace::refresh()
     filter_.fill( 0 );
 
     auto const & repos = scan_.repositories;
-    auto found = std::ranges::find( repos, selection_, &orbit::core::repository_t::name );
+    auto const * active = checkout_.root();
+    auto found = active ? std::ranges::find( repos, active->path, &orbit::core::repository_t::path )
+                        : repos.end();
     if( found == repos.end() )
     {
         found = std::ranges::find( repos, "git_orbit", &orbit::core::repository_t::name );
@@ -170,10 +227,8 @@ void_t orbit::workspace::refresh()
     if( found == repos.end() ) found = repos.begin();
     if( found == repos.end() )
     {
-        selection_.clear();
-        loader_->request( {} );
-        push_.close();
-        changes_.select( {} );
+        select_repository( {} );
+        navigate( orbit::local_view::repositories );
         return;
     }
     select_repository( *found );
@@ -181,14 +236,84 @@ void_t orbit::workspace::refresh()
 
 void_t orbit::workspace::select_repository( orbit::core::repository_in_t repo )
 {
+    checkout_.select( repo );
+    load_checkout();
+}
+
+void_t orbit::workspace::load_checkout()
+{
     push_.close();
-    selection_ = repo.name;
-    changes_.select( repo.path );
-    loader_->request( repo.path );
+    checkout_.refresh();
+    auto const * repo = checkout_.current();
+    auto const root = repo ? repo->path : orbit::core::path_t{};
+    changes_.select( root );
+    history_.select( root );
+    files_.select( root );
+    loader_->request( root );
+}
+
+void_t orbit::workspace::navigate( orbit::local_view const next )
+{
+    if( push_.active() ) push_.close();
+    if( view_ != orbit::local_view::repositories ) last_detail_ = view_;
+    view_ = next;
+}
+
+void_t orbit::workspace::draw_navigation()
+{
+    bool_t const locked = changes_.busy() || push_.busy();
+    ImGui::BeginDisabled( locked );
+    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 6, 8 } );
+    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 0, 6 } );
+    if( ImGui::BeginChild( "View navigation", { 52, 0 }, ImGuiChildFlags_AlwaysUseWindowPadding,
+            ImGuiWindowFlags_NoScrollbar ) )
+    {
+        auto const button = [ this, locked ]( orbit::local_view const view, char_cptr_t const id,
+                                char_cptr_t const hint, ImGuiKey const key )
+        {
+            bool_t const selected = view == view_ && !push_.active();
+            ImGui::PushStyleColor( ImGuiCol_Button,
+                selected ? ImGui::GetStyleColorVec4( ImGuiCol_Header ) : ImVec4( 0, 0, 0, 0 ) );
+            ImGui::PushStyleColor(
+                ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4( ImGuiCol_HeaderHovered ) );
+            bool_t const clicked = ImGui::Button( id, { 40, 40 } );
+            ImGui::PopStyleColor( 2 );
+            ImGui::SetItemTooltip( "%s", hint );
+            if( !locked && !checkout_.empty() &&
+                ( clicked || ImGui::Shortcut( ImGuiMod_Ctrl | key, ImGuiInputFlags_RouteGlobal ) ) )
+            {
+                navigate( view );
+            }
+
+            auto const p = ImGui::GetItemRectMin();
+            auto const color = ImGui::GetColorU32( selected ? theme_.accent
+                                                   : ImGui::IsItemHovered()
+                                                       ? ImGui::GetStyleColorVec4( ImGuiCol_Text )
+                                                       : theme_.muted );
+            if( selected )
+                ImGui::GetWindowDrawList()->AddRectFilled(
+                    { p.x - 6, p.y + 9 }, { p.x - 3, p.y + 31 }, color, 1.5f );
+            draw_view_icon( view, { p.x + 20, p.y + 20 }, color );
+        };
+        button( orbit::local_view::repositories, "##Repositories", "Repositories   Ctrl+0",
+            ImGuiKey_0 );
+        ImGui::BeginDisabled( checkout_.empty() );
+        button( orbit::local_view::changes, "##Changes", "Changes   Ctrl+1", ImGuiKey_1 );
+        button( orbit::local_view::history, "##History", "History   Ctrl+2", ImGuiKey_2 );
+        button( orbit::local_view::files, "##Files", "Files   Ctrl+3", ImGuiKey_3 );
+        ImGui::EndDisabled();
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar( 2 );
+    ImGui::EndDisabled();
 }
 
 void_t orbit::workspace::draw_list()
 {
+    if( !scan_.error.empty() ) ImGui::TextWrapped( "%s", scan_.error.c_str() );
+    if( scan_.repositories.empty() && scan_.error.empty() )
+        ImGui::TextWrapped(
+            "Enter a repository or a folder containing local repositories, then select Scan." );
     ImGui::TextColored( theme_.muted, "Repositories   %zu", scan_.repositories.size() );
     ImGui::SetNextItemWidth( -1 );
     ImGui::InputTextWithHint( "##filter", "Filter repositories", filter_.data(), filter_.size() );
@@ -214,10 +339,11 @@ void_t orbit::workspace::draw_list()
             any = true;
             ImGui::PushID( repo.name.c_str() );
             auto const pos = ImGui::GetCursorScreenPos();
-            bool_t const selected = repo.name == selection_;
+            bool_t const selected = checkout_.current() && repo.path == checkout_.current()->path;
             if( ImGui::Selectable( "##repo", selected, 0, { 0, 32 } ) )
             {
-                select_repository( repo );
+                if( !selected ) select_repository( repo );
+                navigate( last_detail_ );
             }
 
             auto * draw = ImGui::GetWindowDrawList();
@@ -229,10 +355,15 @@ void_t orbit::workspace::draw_list()
             if( ImGui::BeginPopupContextItem() )
             {
                 ImGui::BeginDisabled( changes_.busy() || push_.busy() || console_->busy() );
-                if( ImGui::MenuItem( "Refresh" ) ) select_repository( repo );
+                if( ImGui::MenuItem( "Refresh" ) )
+                {
+                    select_repository( repo );
+                    navigate( last_detail_ );
+                }
                 if( ImGui::MenuItem( "Push preview" ) )
                 {
                     if( !selected ) select_repository( repo );
+                    navigate( last_detail_ );
                     push_.open( repo.path );
                 }
                 ImGui::EndDisabled();
@@ -247,39 +378,21 @@ void_t orbit::workspace::draw_list()
             }
             ImGui::PopID();
         }
-        if( !any ) ImGui::TextDisabled( "No matches" );
+        if( !any && !scan_.repositories.empty() ) ImGui::TextDisabled( "No matches" );
     }
     ImGui::EndChild();
 }
 
 void_t orbit::workspace::draw_details()
 {
-    if( !scan_.error.empty() ) ImGui::TextWrapped( "%s", scan_.error.c_str() );
-    auto & repos = scan_.repositories;
-    auto const repo = std::ranges::find( repos, selection_, &orbit::core::repository_t::name );
-    if( repo == repos.end() )
-    {
-        ImGui::TextWrapped(
-            "Enter a repository or a folder containing local repositories, then select Scan." );
-        return;
-    }
-
-    if( !changes_.loaded() )
-    {
-        if( auto result = loader_->take() )
-        {
-            if( !result->branch.empty() )
-            {
-                repo->branch = result->branch;
-                repo->detached = result->detached;
-            }
-            changes_.update( std::move( *result ) );
-        }
-    }
-
+    auto const * repo = checkout_.current();
+    if( !repo ) return;
     if( push_.active() )
     {
-        if( push_.draw( theme_ ) )
+        auto const back = view_ == orbit::local_view::files     ? "Back to files"
+                          : view_ == orbit::local_view::history ? "Back to history"
+                                                                : "Back to changes";
+        if( push_.draw( theme_, back ) )
         {
             changes_.select( repo->path );
             loader_->request( repo->path );
@@ -287,39 +400,53 @@ void_t orbit::workspace::draw_details()
         return;
     }
 
-    if( changes_.loaded() )
+    switch( view_ )
     {
-        if( changes_.draw( theme_ ) ) loader_->request( repo->path );
-    }
-    else
-    {
-        ImGui::TextDisabled( "Reading Git status..." );
+    case orbit::local_view::repositories:
+        break;
+    case orbit::local_view::history:
+        history_.draw( theme_ );
+        break;
+    case orbit::local_view::files:
+        files_.draw( theme_ );
+        break;
+    case orbit::local_view::changes:
+        if( !changes_.loaded() )
+            ImGui::TextDisabled( "Reading Git status..." );
+        else if( changes_.draw( theme_ ) )
+        {
+            history_.refresh();
+            files_.refresh();
+            checkout_.refresh();
+            loader_->request( repo->path );
+        }
+        break;
     }
 }
 
 void_t orbit::workspace::draw_local()
 {
-    auto const size = ImGui::GetIO().DisplaySize;
-    bool_t const stacked = size.x < 690;
-    float_t const width = std::clamp( size.x * 0.31f, 235.f, 385.f );
     ImGui::GetStyle().ChildRounding = 9;
-    ImGui::BeginDisabled( changes_.busy() || push_.busy() );
-    if( ImGui::BeginChild( "Repositories", stacked ? ImVec2( 0, 185 ) : ImVec2( width, 0 ),
-            ImGuiChildFlags_AlwaysUseWindowPadding ) )
-    {
-        draw_list();
-    }
-    ImGui::EndChild();
-    ImGui::EndDisabled();
-
-    if( !stacked ) ImGui::SameLine();
+    draw_navigation();
+    ImGui::SameLine();
+    // Each view gets the entire remaining area and its own scroll position.
+    bool_t const compact = ImGui::GetContentRegionAvail().x < 340.f;
+    ImGui::PushID( int_t( view_ ) );
+    if( compact ) ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 8, 10 } );
     if( ImGui::BeginChild( "Selection", {}, ImGuiChildFlags_AlwaysUseWindowPadding ) )
     {
-        ImGui::BeginDisabled( console_->busy() );
-        draw_details();
-        ImGui::EndDisabled();
+        if( view_ == orbit::local_view::repositories )
+            draw_list();
+        else
+        {
+            ImGui::BeginDisabled( console_->busy() );
+            draw_details();
+            ImGui::EndDisabled();
+        }
     }
     ImGui::EndChild();
+    if( compact ) ImGui::PopStyleVar();
+    ImGui::PopID();
 }
 
 void_t orbit::workspace::draw_content()
@@ -335,6 +462,7 @@ void_t orbit::workspace::draw_content()
             {
                 filter_.fill( 0 );
                 select_repository( *repo );
+                if( view_ == orbit::local_view::repositories ) navigate( last_detail_ );
                 show_github_ = false;
             }
         }
@@ -346,14 +474,15 @@ void_t orbit::workspace::draw_content()
 void_t orbit::workspace::command_finished( orbit::core::path_in_t path )
 {
     github_->invalidate_local();
+    if( auto const * active = checkout_.current(); active && active->path == path )
+    {
+        load_checkout();
+        return;
+    }
+
     auto & repos = scan_.repositories;
     auto const repo = std::ranges::find( repos, path, &orbit::core::repository_t::path );
     if( repo == repos.end() ) return;
-    if( selection_ == repo->name )
-    {
-        select_repository( *repo );
-        return;
-    }
 
     // Only the active checkout caches a file list. Other rows cache just HEAD.
     // Never redirect a command's refresh to a newly selected checkout.
@@ -366,6 +495,23 @@ void_t orbit::workspace::draw()
 {
     if( auto const completed = console_->poll(); !completed.empty() ) command_finished( completed );
     github_->poll();
+    // Drain the pending status even while the repository browser is open.
+    if( auto * repo = checkout_.current(); repo && !changes_.loaded() )
+    {
+        if( auto result = loader_->take() )
+        {
+            if( !result->branch.empty() )
+            {
+                repo->branch = result->branch;
+                repo->detached = result->detached;
+                auto & repos = scan_.repositories;
+                auto const row =
+                    std::ranges::find( repos, repo->path, &orbit::core::repository_t::path );
+                if( row != repos.end() ) *row = *repo;
+            }
+            changes_.update( std::move( *result ) );
+        }
+    }
     if( !configured_ )
     {
         configure();
@@ -408,12 +554,30 @@ void_t orbit::workspace::draw()
         float_t const width = ImGui::GetContentRegionAvail().x;
         float_t const reserved = theme_switch_width + ImGui::GetStyle().ItemSpacing.x;
         bool_t const inline_switch = width >= reserved + 210.f;
-        ImGui::SetNextItemWidth(
-            std::max( 50.f, width - 100.f - ( inline_switch ? reserved : 0.f ) ) );
-        bool_t const enter = ImGui::InputTextWithHint( "##folder", "Repository folder",
-            folder_.data(), folder_.size(), ImGuiInputTextFlags_EnterReturnsTrue );
-        ImGui::SameLine();
-        if( ImGui::Button( "Scan", { 90, 0 } ) || enter ) refresh();
+        float_t const available = width - ( inline_switch ? reserved : 0.f );
+        if( show_github_ || view_ == orbit::local_view::repositories || checkout_.empty() )
+        {
+            ImGui::SetNextItemWidth( std::max( 50.f, available - 100.f ) );
+            bool_t const enter = ImGui::InputTextWithHint( "##folder", "Repository folder",
+                folder_.data(), folder_.size(), ImGuiInputTextFlags_EnterReturnsTrue );
+            ImGui::SameLine();
+            if( ImGui::Button( "Scan", { 90, 0 } ) || enter ) refresh();
+        }
+        else
+        {
+            ImGui::BeginDisabled( console_->busy() );
+            auto const action = checkout_.draw( theme_, available );
+            ImGui::EndDisabled();
+            if( action == orbit::checkout_switcher::action::switched )
+            {
+                navigate( orbit::local_view::changes );
+                load_checkout();
+            }
+            else if( action == orbit::checkout_switcher::action::refresh )
+                load_checkout();
+            else if( action == orbit::checkout_switcher::action::push )
+                push_.open( checkout_.current()->path );
+        }
         ImGui::EndDisabled();
 
         if( inline_switch ) ImGui::SameLine();
@@ -429,10 +593,7 @@ void_t orbit::workspace::draw()
         }
         ImGui::EndChild();
 
-        auto const & repos = scan_.repositories;
-        auto const active =
-            std::ranges::find( repos, selection_, &orbit::core::repository_t::name );
-        auto const * const current = show_github_ || active == repos.end() ? nullptr : &*active;
+        auto const * const current = show_github_ ? nullptr : checkout_.current();
         console_->draw( theme_, current, !changes_.busy() && !push_.busy() );
     }
     ImGui::End();

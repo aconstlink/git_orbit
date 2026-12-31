@@ -48,6 +48,8 @@ void_t check_theme( orbit::theme_ref_t theme, orbit::theme_mode const mode )
 
     readable( theme.accent, theme.staged_header, "Staged header contrast" );
     readable( theme.warning, theme.worktree_header, "Working tree header contrast" );
+    readable( text, theme.diff_added, "Added line contrast" );
+    readable( text, theme.diff_removed, "Removed line contrast" );
     readable( text, theme.transcript, "Console contrast" );
     for( auto const & background :
         { theme.primary, theme.primary_hovered, theme.secondary, theme.secondary_hovered } )

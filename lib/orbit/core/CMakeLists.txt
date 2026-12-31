@@ -21,6 +21,12 @@ set( sources
     push.cpp
     changes.h
     changes.cpp
+    history.h
+    history.cpp
+    files.h
+    files.cpp
+    submodules.h
+    submodules.cpp
     status.h
     status.cpp
     status_loader.hpp
