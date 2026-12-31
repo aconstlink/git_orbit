@@ -1,0 +1,229 @@
+# gitOrbit user guide
+
+[Changes](#review-and-commit-changes) · [History](#history) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
+
+## Open a repository
+
+gitOrbit starts in **Local**. Open **Repositories** (Ctrl+0), enter a
+folder and press **Scan** or Enter. Filter by name and select an entry
+to return to the last detail view. Right-click a repository and choose
+**Copy working directory** to copy its path without switching checkouts.
+Passing a single repository folder shows that repository alone.
+
+With no argument, gitOrbit scans the current directory. If you launch it
+inside a checkout, it scans the checkout's parent so you can also open its
+siblings. Pass a path to start in a specific folder.
+
+```powershell
+.\gitOrbit.exe "D:\Projects"
+```
+
+## Local views
+
+The four icons on the left switch the main view. Hover for the name and
+shortcut. The repository, filter, checked paths and commit draft stay in
+place when you switch views within a checkout.
+
+| View | Shortcut | What you can do |
+| --- | --- | --- |
+| Repositories | Ctrl+0 | Scan a folder, filter the local list and choose a repository. |
+| Changes | Ctrl+1 | Review local changes, stage, unstage and commit. |
+| History | Ctrl+2 | Follow the commit graph and select a row or node to see the committed diff. |
+| Files | Ctrl+3 | Expand folders and select a file to read its current working copy, including local edits. The tree includes tracked files and untracked files that Git does not ignore. |
+
+When **Changes** has no staged, unstaged or untracked files, gitOrbit shows
+**History** automatically, including after a commit clears the last change.
+You can still open **Changes** with **Ctrl+1**. Choosing **Files** or
+**History** explicitly keeps that view when switching repositories.
+
+History shows up to 1 MiB per patch. Files previews regular text files up to
+1 MiB. Binary files, links and submodule folders have no text preview.
+Choose **Refresh** from the active repository menu to pick up external changes.
+
+## Review and commit changes
+
+The file list loads the selected checkout in the background. After editing
+files or staging in another client, use **Refresh** in the active repository
+menu or the context menu in **Repositories**.
+**Scan** also rediscovers repositories. Hover over a long path to see its full name.
+
+Select a file row to review its diff. **Diff** beside **Commit message**
+hides or reopens the preview. Drag the divider to resize it. Narrow windows
+put the preview below the list.
+
+### Read a diff
+
+**Pretty** starts on in Changes and History. It shows line numbers, keeps
+one line of context on each side and highlights the changed part of similar
+lines. Additions keep their green background and `+`, deletions their red
+background and `-`. Switch **Pretty** off to see the original Git output.
+Both views share the setting for the session. Switching uses the loaded
+patch. Combined, truncated or unusually large patches use the original view.
+**Copy diff** copies the original patch in either mode and is unavailable for
+truncated previews.
+
+### Stage, unstage and commit
+
+1. Choose the section you want to inspect. **Staged** compares HEAD with
+   the index. **Working tree** contains **Unstaged** changes relative to the
+   index and **Untracked** files compared with an empty file. A partially
+   staged file appears in both sections with separate diffs and checkboxes.
+2. Check files under **Working tree**. The button beside the commit message
+   changes to **Stage (N)**, where N is the number of checked working tree
+   files. Press it to stage their full contents or deletions in one operation.
+   This works with an empty message and keeps any draft.
+3. To unstage files, check them under **Staged**, open the small arrow beside
+   the button and choose **Unstage selected (N)**. This keeps local edits.
+   Unstaging a rename includes its original path. For a staged file replaced
+   by a directory, select all affected paths together. If both sections have
+   checks, the main button stages the working tree selection and the arrow
+   still acts on the staged selection.
+4. With no working tree files checked, **Commit (N)** shows the total number
+   of staged files. It commits **all staged changes**, including unchecked
+   files and changes staged in other clients. Review **Staged** and enter a
+   message. A commit needs staged changes, a nonblank message and no unresolved
+   conflicts. gitOrbit checks the branch, HEAD and staged content again
+   before committing. If they changed, review the updated list and retry.
+
+### Select a range
+
+Click a file to set a starting point. Shift-click an unchecked file or
+checkbox to check the entire range, or a checked one to clear the range.
+Both endpoints are included. This works in either direction within each
+section and leaves all other checks unchanged. Ctrl-click or use a checkbox
+to toggle a single file. A plain click updates the diff and sets a new
+starting point without clearing checks. **Select all** applies to its
+section. **Clear selection** appears beside **Diff** when any boxes are checked.
+It clears both sections and becomes an **×** button in narrow windows.
+
+### Drafts and errors
+
+Git errors appear in the panel. Each checkout keeps its own message draft
+for the current session, including after a failed commit. A successful commit
+clears that draft. The panel refreshes automatically after staging, unstaging
+and committing. Publishing commits is a separate action.
+
+## History
+
+Open **History** with **Ctrl+2**. The graph starts with 100 commits. **All
+branches** includes local branches, remote-tracking branches, tags and HEAD.
+It reads the local repository without fetching. Choose **Current branch** to
+follow only commits reachable from HEAD. A shared selection survives switching
+views. **HEAD** jumps back to the checked-out commit when it is loaded.
+
+Each row represents one commit. A filled node marks a regular commit and a
+hollow node marks a merge. The first parent continues in the same lane. The
+other lines trace additional parents. Local branch labels use teal, remote
+branches blue and tags gold. Hover a row for the full commit ID and refs.
+The diff below a merge compares it with its first parent.
+
+Click the graph or use the arrow keys in the list to select a commit. Drag
+the lower border of the list to resize it above the diff. **Load more** adds
+up to 100 older commits while keeping the current patch and scroll position.
+
+### Explore commits in 3D
+
+Toggle **3D** in History to explore the same commits in a Motor scene. The
+list and scene share the branch filter, selection and diff. Switching views
+uses the loaded history. Select **HEAD** to return to the checked-out commit.
+
+Each sphere represents one commit. Larger spheres indicate merges, and a
+tilted ring marks HEAD. The lines connect each commit to its parents. Click a
+sphere to see the commit ID, author, date, subject and diff. On narrow windows
+the details move below the scene.
+
+- Drag with the left mouse button to orbit. Use the wheel to zoom.
+- Drag with the right or middle button, or hold Shift while dragging, to pan.
+- Double-click a sphere or choose **Focus** to center the camera on a commit.
+- Choose **Reset** to restore the initial angle and zoom around the selection.
+- Use Up and Down to follow the same commit order as the list.
+
+## Submodules
+
+Click the active repository name above Changes, History or Files. Choose an
+initialized submodule or one of its parents to see its **Changes** or, for a
+clean checkout, its **History**.
+Each level lists its direct submodules by path. Discovery reads the local
+Git index and leaves missing checkouts alone.
+
+The adjacent arrow button opens the named checkout. With one submodule you
+can use it immediately. With several, choose one from the menu first. The
+button and **Alt+Left** then switch between the parent and the last submodule
+you visited. The console, history, file browser and Git operations follow
+the selected checkout.
+
+## Preview and push a branch
+
+1. Choose **Push preview** from the active repository menu or right-click
+   a checkout in **Repositories**. Check the local branch, its tip, the remote
+   name and destination branch. The list compares local commits
+   with the last known remote-tracking ref. Use **Previous** and **Next** to
+   review more than 100 commits.
+2. On a branch without an upstream, choose a configured remote and enter a
+   destination branch. Press **Preview** or Enter after editing the name.
+   Check **Set upstream on first push** to record this destination in Git.
+3. Choose **Push...** and review the destination again. **Confirm push**
+   starts the background operation. **Cancel** returns to the preview.
+
+The preview and **Refresh** read local refs. They do not fetch. For a
+destination with no local tracking ref, the list includes all commits reachable
+from the local tip. The server may already have some of them.
+
+gitOrbit runs a normal single-branch push through Git and its configured
+credential handling. It shows progress and refreshes the branch after the
+operation. If the remote has advanced, fetch and integrate those changes
+before trying again. gitOrbit never retries with force. Mirror remotes and
+remotes with multiple push URLs are excluded from this single-target workflow.
+
+## GitHub repositories
+
+1. Select **GitHub** and sign in with a personal access token. The sign-in
+   screen links to [GitHub's token settings](https://github.com/settings/personal-access-tokens/new).
+   For a fine-grained token, choose the owner and repositories you need.
+   [Read access to repository metadata](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user)
+   is sufficient for the list. The token determines which repositories appear.
+2. Check the connected account and filter by owner, name or `owner/name`.
+   Select a repository to see its visibility and open or copy its GitHub link.
+   **Refresh GitHub** reloads all pages. **Scan** rescans the local folder.
+3. **Local** in the list counts matching checkouts. Use **Open checkout**
+   next to the path you want. Matching looks at GitHub SSH and HTTPS remotes
+   in the scanned folder. Listing repositories never clones them.
+
+The token stays in memory for the session. **Sign out** clears the account
+and list. Local browsing remains available offline, even during a request.
+Push uses Git's own credential handling independently of this sign-in.
+
+## Git console
+
+Select **Console** at the bottom of the window, or press **Ctrl+L** to open
+it and focus the prompt. Drag its top edge to resize it. The collapsed console
+shows the most recent line. The session transcript records Git operations
+from the UI with the checkout name and exit code. UI entries summarize the
+command and omit raw payloads, transport details and commit message text.
+
+With a local repository selected, enter a Git command and press Enter or
+**Run**. For example, try `git status`, `git log -5 --oneline` or
+`git add -- "path with spaces.txt"`. Git receives arguments directly.
+The `git` prefix is optional. Shell pipelines and command chaining are
+unavailable. Commands run in the checkout shown in the prompt when submitted.
+Switching repositories does not redirect an active command.
+
+Use the Up and Down keys for session history. Output and errors appear as
+complete lines. Select text to copy it, use **Copy all** for the transcript,
+or **Clear** to clear the display. **Follow** keeps the newest output visible.
+**Cancel** interrupts a running console command. Git writes take effect when
+executed and cancellation cannot undo them.
+
+The console keeps up to 100 input history entries and a bounded transcript
+in memory. It filters common credential patterns, but arbitrary file and
+commit contents can still contain secrets. Use Git's configured credential
+helper and review console output before sharing it.
+
+## Appearance
+
+Choose **Light** or **Dark** in the top toolbar. Switching keeps the current
+view, file selections, draft and console session. The default is **Dark**.
+gitOrbit remembers your choice in `%LOCALAPPDATA%\gitOrbit\theme.txt` on
+Windows or `$XDG_CONFIG_HOME/gitOrbit/theme.txt` on Linux, falling back to
+`~/.config/gitOrbit/theme.txt`. If saving fails, the new theme still applies
+to the current session.

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace
 {
@@ -26,6 +27,37 @@ orbit::core::git_result_t windows_error(
 {
     return { -1, motor::string_t{},
         motor::string_t( operation ) + " (Windows error " + motor::to_string( code ) + ")." };
+}
+
+// Distributed builds must use the user's Git. Only consider absolute PATH
+// entries so a checkout cannot supply git.exe through the current directory.
+orbit::core::path_t find_git()
+{
+    auto const size = GetEnvironmentVariableW( L"PATH", nullptr, 0 );
+    if( !size ) return {};
+    std::wstring paths( size, L'\0' );
+    auto const length = GetEnvironmentVariableW( L"PATH", paths.data(), size );
+    if( !length || length >= size ) return {};
+
+    std::wstring_view rest( paths.data(), length );
+    while( !rest.empty() )
+    {
+        auto const end = rest.find( L';' );
+        auto entry = rest.substr( 0, end );
+        if( entry.size() >= 2 && entry.front() == L'"' && entry.back() == L'"' )
+            entry = entry.substr( 1, entry.size() - 2 );
+
+        orbit::core::path_t const directory( entry );
+        if( directory.is_absolute() )
+        {
+            auto const candidate = directory / L"git.exe";
+            std::error_code ec;
+            if( motor::filesystem::is_regular_file( candidate, ec ) ) return candidate;
+        }
+        if( end == rest.npos ) break;
+        rest.remove_prefix( end + 1 );
+    }
+    return {};
 }
 
 // CreateProcessW takes one command line. Escape quotes and the backslashes
@@ -119,8 +151,11 @@ orbit::core::git_result_t orbit::core::stream_git( orbit::core::path_in_t workin
         return { -1, {}, "Invalid Git working directory." };
     }
 
-    constexpr wchar_t executable[] = L"" ORBIT_GIT_EXECUTABLE;
-    std::wstring command = L"\"" ORBIT_GIT_EXECUTABLE L"\"";
+    static auto const executable = find_git();
+    if( executable.empty() )
+        return {
+            -1, {}, "Cannot find git.exe on PATH. Install Git for Windows and restart gitOrbit." };
+    std::wstring command = L"\"" + executable.native() + L"\"";
     for( auto const & argument : arguments )
     {
         if( argument.find( '\0' ) != argument.npos ) return { -1, {}, "Invalid Git argument." };
@@ -168,7 +203,7 @@ orbit::core::git_result_t orbit::core::stream_git( orbit::core::path_in_t workin
     auto const started =
         UpdateProcThreadAttribute( startup.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
             handles, sizeof( handles ), nullptr, nullptr ) &&
-        CreateProcessW( executable, command.data(), nullptr, nullptr, TRUE, flags, nullptr,
+        CreateProcessW( executable.c_str(), command.data(), nullptr, nullptr, TRUE, flags, nullptr,
             working_directory.c_str(), &startup.StartupInfo, &process );
     auto const launch_error = GetLastError();
     DeleteProcThreadAttributeList( startup.lpAttributeList );

@@ -1,5 +1,11 @@
 cmake_minimum_required( VERSION 3.20 )
-project( git_orbit VERSION 0.1.0 LANGUAGES C CXX )
+set_property( DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION.txt" )
+file( READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION.txt" orbit_version )
+string( STRIP "${orbit_version}" orbit_version )
+if( NOT orbit_version MATCHES "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$" )
+    message( FATAL_ERROR "VERSION.txt must contain MAJOR.MINOR.PATCH without a v prefix." )
+endif()
+project( git_orbit VERSION "${orbit_version}" LANGUAGES C CXX )
 
 set( CMAKE_CXX_STANDARD 20 )
 set( CMAKE_CXX_STANDARD_REQUIRED ON )
@@ -26,6 +32,11 @@ if( GIT_ORBIT_BUILD_APP )
         src/changes_panel.cpp src/changes_panel.h
         src/history_panel.cpp src/history_panel.h
         src/history_graph.cpp src/history_graph.h
+        src/history_scene.cpp src/history_scene.h
+        src/scene_view.cpp src/scene_view.h
+        src/scene_camera.cpp src/scene_camera.h
+        src/scene_mesh.cpp src/scene_mesh.h
+        src/motor_scene.cpp src/motor_scene.h
         src/files_panel.cpp src/files_panel.h
         src/panel_reader.hpp
         src/text_preview.cpp src/text_preview.h
@@ -39,11 +50,17 @@ if( GIT_ORBIT_BUILD_APP )
     target_include_directories( git_orbit PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
     target_link_libraries( git_orbit
         PRIVATE orbit::core
-        PRIVATE motor::platform motor::application motor::tool
+        PRIVATE motor::platform motor::application motor::tool motor::graphics motor::math
     )
 
     if( WIN32 )
-        target_sources( git_orbit PRIVATE src/github_http_win32.cpp )
+        enable_language( RC )
+        if( PROJECT_VERSION_MAJOR GREATER 65535 OR PROJECT_VERSION_MINOR GREATER 65535 OR
+            PROJECT_VERSION_PATCH GREATER 65535 )
+            message( FATAL_ERROR "Windows version components must be in the range 0 to 65535." )
+        endif()
+        configure_file( src/version.rc.in version.rc @ONLY )
+        target_sources( git_orbit PRIVATE src/github_http_win32.cpp "${CMAKE_CURRENT_BINARY_DIR}/version.rc" )
         target_link_libraries( git_orbit PRIVATE winhttp )
     else()
         find_package( CURL 7.61 REQUIRED )
@@ -56,7 +73,7 @@ if( GIT_ORBIT_BUILD_APP )
         VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
     )
     if( MSVC )
-        target_compile_options( git_orbit PRIVATE /utf-8 )
+        target_compile_options( git_orbit PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8> )
         target_link_options( git_orbit PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup )
     endif()
     set_property( DIRECTORY PROPERTY VS_STARTUP_PROJECT git_orbit )
@@ -94,6 +111,12 @@ if( BUILD_TESTING )
     add_executable( orbit_graph_tests tests/graph_layout_test.cpp )
     target_link_libraries( orbit_graph_tests PRIVATE orbit::core )
     add_test( NAME graph_layout COMMAND orbit_graph_tests )
+
+    add_executable( orbit_scene_tests tests/scene_test.cpp src/scene_camera.cpp
+        src/scene_mesh.cpp src/history_scene.cpp )
+    target_include_directories( orbit_scene_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+    target_link_libraries( orbit_scene_tests PRIVATE orbit::core motor::math )
+    add_test( NAME history_scene COMMAND orbit_scene_tests )
 
     add_executable( orbit_files_tests tests/files_test.cpp )
     target_link_libraries( orbit_files_tests PRIVATE orbit::core )

@@ -1,4 +1,3 @@
-find_package( Git REQUIRED )
 find_package( Threads REQUIRED )
 
 set( sources
@@ -57,7 +56,10 @@ target_link_libraries( orbit_core
     PRIVATE nlohmann_json::nlohmann_json
 )
 
-target_compile_definitions( orbit_core PRIVATE ORBIT_GIT_EXECUTABLE="${GIT_EXECUTABLE}" )
+if( NOT WIN32 )
+    find_package( Git REQUIRED )
+    target_compile_definitions( orbit_core PRIVATE ORBIT_GIT_EXECUTABLE="${GIT_EXECUTABLE}" )
+endif()
 if( MSVC )
     target_compile_options( orbit_core PRIVATE /utf-8 )
 endif()

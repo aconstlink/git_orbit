@@ -1,9 +1,13 @@
 #include <workspace.h>
+#include <motor_scene.h>
 
+#include <motor/controls/types/ascii_keyboard.hpp>
 #include <motor/platform/global.h>
 #include <motor/tool/imgui/imgui.h>
 
+#include <memory>
 #include <string_view>
+#include <utility>
 
 namespace
 {
@@ -25,6 +29,8 @@ class application final : public motor::application::app
 {
     bool_t const smoke_test_;
     orbit::workspace_t workspace_;
+    std::unique_ptr< orbit::motor_scene_t > scene_;
+    motor::vector< std::pair< ImGuiKey, bool_t > > arrow_events_;
     uint_t frames_ = 0;
 
   public:
@@ -62,10 +68,46 @@ class application final : public motor::application::app
         if( events.close_changed ) close();
     }
 
+    // The pinned Motor ImGui adapter does not forward the arrow keys. Preserve
+    // both edges even when a short press begins and ends between UI frames.
+    void_t on_device( motor::application::app::device_data_in_t data ) noexcept override
+    {
+        if( !data.ascii ) return;
+        motor::controls::types::ascii_keyboard_t const keyboard( data.ascii );
+        auto const queue = [ this, &keyboard ](
+                               motor::controls::types::ascii_keyboard_t::ascii_key const key,
+                               ImGuiKey const target )
+        {
+            auto const state = keyboard.get_state( key );
+            if( state == motor::controls::components::key_state::pressed )
+                arrow_events_.emplace_back( target, true );
+            else if( state == motor::controls::components::key_state::released )
+                arrow_events_.emplace_back( target, false );
+        };
+        queue( motor::controls::types::ascii_keyboard_t::ascii_key::arrow_up, ImGuiKey_UpArrow );
+        queue(
+            motor::controls::types::ascii_keyboard_t::ascii_key::arrow_down, ImGuiKey_DownArrow );
+    }
+
+    void_t on_last_frame( motor::application::window_id_t const,
+        motor::graphics::gen4::frontend_ptr_t const fe,
+        motor::application::app::render_data_in_t ) noexcept override
+    {
+        if( scene_ ) scene_->release( fe );
+    }
+
     bool_t on_tool( motor::application::window_id_t const,
         motor::application::app::tool_data_ref_t data ) noexcept override
     {
-        workspace_.draw();
+        for( auto const & [ key, down ] : arrow_events_ ) ImGui::GetIO().AddKeyEvent( key, down );
+        arrow_events_.clear();
+        workspace_.draw(
+            [ this, &data ]( orbit::scene_mesh_in_t mesh, uint_t const width, uint_t const height )
+        {
+            if( !scene_ ) scene_ = std::make_unique< orbit::motor_scene_t >();
+            scene_->render( data.fe, mesh, width, height );
+            return data.imgui->texture( "orbit.history.scene.0" );
+        } );
 
         // Submit the application UI directly, without Motor's diagnostics overlay.
         data.imgui->render( data.fe );

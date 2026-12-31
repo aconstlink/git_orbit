@@ -396,7 +396,7 @@ void_t orbit::workspace::draw_list()
     ImGui::EndChild();
 }
 
-void_t orbit::workspace::draw_details()
+void_t orbit::workspace::draw_details( orbit::scene_renderer_in_t render )
 {
     auto const * repo = checkout_.current();
     if( !repo ) return;
@@ -419,7 +419,7 @@ void_t orbit::workspace::draw_details()
     case orbit::local_view::repositories:
         break;
     case orbit::local_view::history:
-        history_.draw( theme_, pretty_diff_ );
+        history_.draw( theme_, pretty_diff_, render );
         break;
     case orbit::local_view::files:
         files_.draw( theme_ );
@@ -438,7 +438,7 @@ void_t orbit::workspace::draw_details()
     }
 }
 
-void_t orbit::workspace::draw_local()
+void_t orbit::workspace::draw_local( orbit::scene_renderer_in_t render )
 {
     ImGui::GetStyle().ChildRounding = 9;
     draw_navigation();
@@ -454,7 +454,7 @@ void_t orbit::workspace::draw_local()
         else
         {
             ImGui::BeginDisabled( console_->busy() );
-            draw_details();
+            draw_details( render );
             ImGui::EndDisabled();
         }
     }
@@ -463,7 +463,7 @@ void_t orbit::workspace::draw_local()
     ImGui::PopID();
 }
 
-void_t orbit::workspace::draw_content()
+void_t orbit::workspace::draw_content( orbit::scene_renderer_in_t render )
 {
     if( show_github_ )
     {
@@ -482,7 +482,7 @@ void_t orbit::workspace::draw_content()
         }
     }
     else
-        draw_local();
+        draw_local( render );
 }
 
 void_t orbit::workspace::command_finished( orbit::core::path_in_t path )
@@ -505,7 +505,7 @@ void_t orbit::workspace::command_finished( orbit::core::path_in_t path )
         *repo = updated.repositories.front();
 }
 
-void_t orbit::workspace::draw()
+void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
 {
     if( auto const completed = console_->poll(); !completed.empty() ) command_finished( completed );
     github_->poll();
@@ -605,7 +605,7 @@ void_t orbit::workspace::draw()
         if( ImGui::BeginChild( "Workspace", { 0, std::max( 70.f, height ) }, ImGuiChildFlags_None,
                 ImGuiWindowFlags_NoBackground ) )
         {
-            draw_content();
+            draw_content( render );
         }
         ImGui::EndChild();
 

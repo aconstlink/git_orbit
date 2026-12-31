@@ -66,6 +66,7 @@ void_t orbit::history_panel::update_history()
         return;
     }
     history_ = std::move( next );
+    scene_.invalidate( !extending );
     auto const & entries = history_->entries;
     if( entries.empty() )
     {
@@ -109,17 +110,17 @@ void_t orbit::history_panel::read_patch( motor::string_in_t id )
 
 void_t orbit::history_panel::draw_controls( orbit::theme_in_t theme )
 {
-    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 7, 3 } );
-    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 6, 6 } );
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 5, 3 } );
+    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 5, 6 } );
     auto const width = ImGui::GetContentRegionAvail().x;
     auto const right = ImGui::GetCursorPosX() + width;
     bool_t const more = history_ && history_->has_more;
-    bool_t const small = width < ( more ? 340.f : 230.f );
+    bool_t const small = width < ( more ? 380.f : 270.f );
     bool_t const all = scope_ == orbit::core::history_scope::all_branches;
     char_cptr_t const label =
         all ? ( small ? "All" : "All branches" ) : ( small ? "Current" : "Current branch" );
     ImGui::SetNextItemWidth( ImGui::CalcTextSize( small ? "Current" : "Current branch" ).x +
-                             ImGui::GetFrameHeight() + 14.f );
+                             ImGui::GetFrameHeight() + 10.f );
     if( ImGui::BeginCombo( "##history-scope", label ) )
     {
         for( auto const scope : { orbit::core::history_scope::all_branches,
@@ -142,6 +143,17 @@ void_t orbit::history_panel::draw_controls( orbit::theme_in_t theme )
         ImGui::EndCombo();
     }
 
+    ImGui::SameLine();
+    if( show_scene_ ) theme.push_action();
+    bool_t const toggle = ImGui::Button( "3D" );
+    if( show_scene_ ) orbit::theme::pop_action();
+    ImGui::SetItemTooltip( show_scene_ ? "Return to the commit list" : "Explore the graph in 3D" );
+    if( toggle )
+    {
+        show_scene_ = !show_scene_;
+        if( show_scene_ ) scene_.invalidate( true );
+    }
+
     if( history_ && history_->head )
     {
         ImGui::SameLine();
@@ -150,13 +162,14 @@ void_t orbit::history_panel::draw_controls( orbit::theme_in_t theme )
             reveal_ = history_->head;
             auto const & id = history_->entries[ *reveal_ ].id;
             if( id != selected_ ) read_patch( id );
+            if( show_scene_ ) scene_.focus( history_->graph, *reveal_ );
         }
         ImGui::SetItemTooltip( "Jump to the checked-out commit" );
     }
     if( history_ && history_->has_more )
     {
         char_cptr_t const button = small ? "More" : "Load more";
-        auto const button_width = ImGui::CalcTextSize( button ).x + 14.f;
+        auto const button_width = ImGui::CalcTextSize( button ).x + 10.f;
         ImGui::SameLine();
         ImGui::SetCursorPosX( std::max( ImGui::GetCursorPosX(), right - button_width ) );
         ImGui::BeginDisabled( log_reader_.busy() );
@@ -217,6 +230,68 @@ void_t orbit::history_panel::draw_list( orbit::theme_in_t theme )
     ImGui::PopStyleVar();
 }
 
+void_t orbit::history_panel::draw_scene(
+    orbit::theme_in_t theme, bool_ref_t pretty, orbit::scene_renderer_in_t render )
+{
+    auto const & entries = history_->entries;
+    auto row =
+        std::size_t( std::ranges::find( entries, selected_, &orbit::core::history_entry_t::id ) -
+                     entries.begin() );
+    if( row >= entries.size() ) return;
+    auto const space = ImGui::GetContentRegionAvail();
+    bool_t const stacked = space.x < 665.f;
+    float_t const gap = ImGui::GetStyle().ItemSpacing.x;
+    float_t const height = std::max( 190.f, space.y );
+    auto const split = stacked ? ImVec2{ space.x, std::max( 180.f, height * .48f ) }
+                               : ImVec2{ space.x * .58f, height };
+    if( stacked )
+        ImGui::SetNextWindowSizeConstraints(
+            { space.x, 170.f }, { space.x, std::max( 170.f, height - 185.f ) } );
+    else
+        ImGui::SetNextWindowSizeConstraints( { 280.f, height }, { space.x - gap - 260.f, height } );
+    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 7, 6 } );
+    if( ImGui::BeginChild( stacked ? "##scene-above" : "##scene-beside", split,
+            ImGuiChildFlags_Borders |
+                ( stacked ? ImGuiChildFlags_ResizeY : ImGuiChildFlags_ResizeX ),
+            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar |
+                ImGuiWindowFlags_NoScrollWithMouse ) )
+    {
+        auto const pick = scene_.draw( theme, *history_, history_->graph, row, render );
+        if( pick && *pick != row )
+        {
+            row = *pick;
+            read_patch( entries[ row ].id );
+        }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+    reveal_ = row;
+
+    if( !stacked ) ImGui::SameLine();
+    if( ImGui::BeginChild( "##commit-details",
+            { 0, stacked ? std::max( 170.f, ImGui::GetContentRegionAvail().y ) : height } ) )
+    {
+        auto const & entry = entries[ row ];
+        ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 6, 6 } );
+        ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 6, 2 } );
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored( theme.accent, "%.12s", entry.id.c_str() );
+        ImGui::SetItemTooltip( "%s", entry.id.c_str() );
+        ImGui::SameLine();
+        if( ImGui::Button( "Copy ID" ) ) ImGui::SetClipboardText( entry.id.c_str() );
+        ImGui::PopStyleVar();
+        ImGui::TextWrapped(
+            "%.1024s", entry.subject.empty() ? "(no subject)" : entry.subject.c_str() );
+        ImGui::PushStyleColor( ImGuiCol_Text, theme.muted );
+        ImGui::TextWrapped( "%s   %.256s", entry.date.c_str(), entry.author.c_str() );
+        ImGui::PopStyleColor();
+        ImGui::Separator();
+        ImGui::PopStyleVar();
+        draw_patch( theme, pretty );
+    }
+    ImGui::EndChild();
+}
+
 void_t orbit::history_panel::draw_patch( orbit::theme_in_t theme, bool_ref_t pretty )
 {
     if( auto patch = patch_reader_.take() ) preview_ = std::move( *patch );
@@ -231,7 +306,8 @@ void_t orbit::history_panel::draw_patch( orbit::theme_in_t theme, bool_ref_t pre
             theme, pretty, "##history-patch", selected_.substr( 0, 8 ).c_str(), theme.info );
 }
 
-void_t orbit::history_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty )
+void_t orbit::history_panel::draw(
+    orbit::theme_in_t theme, bool_ref_t pretty, orbit::scene_renderer_in_t render )
 {
     if( root_.empty() ) return;
     update_history();
@@ -244,6 +320,8 @@ void_t orbit::history_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty )
         ImGui::TextDisabled( scope_ == orbit::core::history_scope::current_branch
                                  ? "No commits yet on this branch."
                                  : "No commits yet." );
+    else if( show_scene_ )
+        draw_scene( theme, pretty, render );
     else
     {
         draw_list( theme );

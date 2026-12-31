@@ -2,6 +2,7 @@
 
 #include <panel_reader.hpp>
 #include <patch_preview.h>
+#include <scene_view.h>
 
 #include <orbit/core/graph_layout.h>
 
@@ -17,7 +18,8 @@ class history_panel
 
     void_t select( orbit::core::path_in_t root );
     void_t refresh();
-    void_t draw( orbit::theme_in_t theme, bool_ref_t pretty );
+    void_t draw(
+        orbit::theme_in_t theme, bool_ref_t pretty, orbit::scene_renderer_in_t render = {} );
 
   private:
 
@@ -32,6 +34,8 @@ class history_panel
     void_t read_patch( motor::string_in_t id );
     void_t draw_controls( orbit::theme_in_t theme );
     void_t draw_list( orbit::theme_in_t theme );
+    void_t draw_scene(
+        orbit::theme_in_t theme, bool_ref_t pretty, orbit::scene_renderer_in_t render );
     void_t draw_patch( orbit::theme_in_t theme, bool_ref_t pretty );
 
     orbit::core::path_t root_;
@@ -41,6 +45,8 @@ class history_panel
     orbit::core::history_scope scope_ = orbit::core::history_scope::all_branches;
     motor::string_t load_error_;
     motor::string_t selected_;
+    bool_t show_scene_ = false;
+    orbit::scene_view_t scene_;
     std::optional< std::size_t > reveal_;
     orbit::patch_preview_t preview_;
 };

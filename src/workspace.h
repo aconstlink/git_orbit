@@ -32,7 +32,7 @@ class workspace
   public:
 
     explicit workspace( orbit::core::path_in_t root );
-    void_t draw();
+    void_t draw( orbit::scene_renderer_in_t render = {} );
 
     bool_t status_pending() const noexcept
     {
@@ -46,12 +46,12 @@ class workspace
     void_t load_checkout();
     void_t navigate( orbit::local_view const next );
     orbit::local_view visible_view() const noexcept;
-    void_t draw_local();
+    void_t draw_local( orbit::scene_renderer_in_t render );
     void_t draw_navigation();
     void_t draw_list();
-    void_t draw_content();
+    void_t draw_content( orbit::scene_renderer_in_t render );
     void_t command_finished( orbit::core::path_in_t path );
-    void_t draw_details();
+    void_t draw_details( orbit::scene_renderer_in_t render );
 
     std::array< char_t, 4096 > folder_{};
     orbit::core::scan_result_t scan_;
