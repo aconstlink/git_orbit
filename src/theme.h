@@ -20,8 +20,7 @@ struct theme
     ImVec4 warning;
     ImVec4 info;
     ImVec4 negative;
-    ImVec4 staged_header;
-    ImVec4 worktree_header;
+    ImVec4 file_selection;
     ImVec4 diff_added;
     ImVec4 diff_removed;
     ImVec4 transcript;

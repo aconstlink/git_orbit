@@ -257,15 +257,17 @@ void_t draw_sources( bool_t & github, float_t const available, orbit::github_pan
 float_t draw_branch( orbit::theme_in_t theme, orbit::core::repository_in_t repo,
     float_t const right, float_t const available )
 {
-    if( repo.branch.empty() || available < 250.f ) return 0.f;
-    float_t const width =
-        std::min( ImGui::CalcTextSize( repo.branch.c_str() ).x + 32.f, available * 0.38f );
+    // Leave room for the checkout name and the quick switch before showing the branch.
+    float_t const limit = std::min( available * 0.38f, available - 190.f );
+    if( repo.branch.empty() || limit < 88.f ) return 0.f;
+    constexpr float_t label_offset = 35.f;
+    float_t const name_width = ImGui::CalcTextSize( repo.branch.c_str() ).x;
+    float_t const width = std::min( name_width + label_offset, limit );
     ImGui::SetCursorPos( { right - width, 9.f } );
     ImGui::Dummy( { width, 34.f } );
     ImGui::SetItemTooltip(
         "%s\n%s", repo.detached ? "Detached HEAD" : "Current branch", repo.branch.c_str() );
     auto const p = ImGui::GetItemRectMin();
-    auto const q = ImGui::GetItemRectMax();
     auto * draw = ImGui::GetWindowDrawList();
     auto const color = ImGui::GetColorU32( repo.detached ? theme.warning : theme.muted );
     float_t const x = p.x + 5;
@@ -276,11 +278,10 @@ float_t draw_branch( orbit::theme_in_t theme, orbit::core::repository_in_t repo,
     draw->AddLine( { x, y - 5 }, { x, y + 5 }, color, 1.7f );
     draw->AddBezierCubic(
         { x + 11, y - 5 }, { x + 11, y + 3 }, { x, y - 1 }, { x, y + 5 }, color, 1.7f );
-    draw->PushClipRect( p, q, true );
-    draw->AddText( { p.x + 29, y - ImGui::GetFontSize() * 0.5f },
-        repo.detached ? color : ImGui::GetColorU32( ImGuiCol_Text ), repo.branch.c_str() );
-    draw->PopClipRect();
-    return width + 14.f;
+    auto const label = orbit::fit_name( repo.branch, width - label_offset );
+    draw->AddText( { p.x + label_offset, y - ImGui::GetFontSize() * .5f },
+        repo.detached ? color : ImGui::GetColorU32( ImGuiCol_Text ), label.c_str() );
+    return width + 18.f;
 }
 
 bool_t open_actions( float_t const x )
@@ -397,18 +398,25 @@ float_t orbit::workspace::draw_header( float_t const width )
         auto const p = ImGui::GetWindowPos();
         auto * draw = ImGui::GetWindowDrawList();
         auto const line = ImGui::GetColorU32( ImGuiCol_Border );
-        float_t const brand = width < 530.f ? 94.f : sidebar_width;
         draw->AddLine(
             { p.x, p.y + header_height - 1 }, { p.x + width, p.y + header_height - 1 }, line );
-        draw->AddLine( { p.x + brand, p.y + 13 }, { p.x + brand, p.y + 39 }, line );
-        draw_planet( { p.x + 28, p.y + 26 }, 11.f );
-        if( brand == sidebar_width )
+
+        bool_t const show_title = width >= 530.f;
+        float_t brand = 94.f;
+        float_t const planet_x = narrow ? 28.f : 39.f;
+        draw_planet( { p.x + planet_x, p.y + 26 }, 11.f );
+        if( show_title )
         {
-            ImGui::PushFont( theme_.fonts.strong(), 23.f );
-            draw->AddText(
-                { p.x + 53, p.y + 13 }, ImGui::GetColorU32( ImGuiCol_Text ), "gitOrbit" );
+            ImGui::PushFont( theme_.fonts.strong(), narrow ? 23.f : 25.f );
+            float_t const title_x = planet_x + 28.f;
+            auto const title = ImGui::CalcTextSize( "gitOrbit" );
+            // Classic and fallback fonts can be wider than the default UI font.
+            brand = std::max( sidebar_width, title_x + title.x + 52.f );
+            draw->AddText( { p.x + title_x, p.y + ( header_height - title.y ) * .5f },
+                ImGui::GetColorU32( ImGuiCol_Text ), "gitOrbit" );
             ImGui::PopFont();
         }
+        draw->AddLine( { p.x + brand, p.y + 13 }, { p.x + brand, p.y + 39 }, line );
         ImGui::SetCursorPos( { brand - 42, 9 } );
         if( sidebar_toggle( theme_, collapsed, navigation_saved_ ) )
         {
@@ -422,7 +430,7 @@ float_t orbit::workspace::draw_header( float_t const width )
             }
         }
 
-        float_t const left = brand + 10;
+        float_t const left = brand + ( narrow ? 10.f : 14.f );
         if( view_ == orbit::local_view::repositories )
         {
             ImGui::SetCursorPos( { left, 9 } );
@@ -430,13 +438,15 @@ float_t orbit::workspace::draw_header( float_t const width )
         }
         else if( !checkout_.empty() )
         {
-            float_t const right = width - 76;
+            float_t const right = width - ( narrow ? 76.f : 94.f );
             float_t const available = right - left;
+            ImGui::PushFont( theme_.fonts.body(), narrow ? 16.f : 20.f );
             float_t const branch = draw_branch( theme_, *checkout_.current(), right, available );
             ImGui::BeginDisabled( busy() || console_->busy() );
             ImGui::SetCursorPos( { left, 9 } );
             auto action = checkout_.draw( theme_, std::max( 80.f, available - branch ) );
-            if( open_actions( width - 46 ) )
+            ImGui::PopFont();
+            if( open_actions( width - ( narrow ? 46.f : 50.f ) ) )
             {
                 if( branch == 0.f && !checkout_.current()->branch.empty() )
                 {
@@ -444,6 +454,11 @@ float_t orbit::workspace::draw_header( float_t const width )
                         ImGui::GetCursorPosX() + std::min( 250.f, width - 58.f ) );
                     ImGui::TextColored( theme_.muted, "%s", checkout_.current()->branch.c_str() );
                     ImGui::PopTextWrapPos();
+                    ImGui::Separator();
+                }
+                if( visible_view() == orbit::local_view::changes && !push_.active() )
+                {
+                    changes_.draw_options( pretty_diff_ );
                     ImGui::Separator();
                 }
                 action = checkout_.actions_menu();

@@ -69,9 +69,12 @@ files or staging in another client, choose **Refresh** from the **...** menu
 in the header or the context menu in **Repositories**.
 **Scan** also rediscovers repositories. Hover over a long path to see its full name.
 
-Select a file row to review its diff. **Diff** beside **Commit message**
-hides or reopens the preview. Drag the divider to resize it. Narrow windows
-put the preview below the list.
+Select a file row to review its diff. Drag the divider to resize the preview.
+Narrow windows put it below the list.
+
+Open **...** at the right of the header or right-click inside the preview
+to toggle **Show diff** or **Pretty**. When the preview is hidden, click
+**Show diff** beside **Changes** to reopen it.
 
 ### Read a diff
 
@@ -86,16 +89,18 @@ truncated previews.
 
 ### Stage, unstage and commit
 
-1. Choose the section you want to inspect. **Staged** compares HEAD with
-   the index. **Working tree** contains **Unstaged** changes relative to the
-   index and **Untracked** files compared with an empty file. A partially
-   staged file appears in both sections with separate diffs and checkboxes.
+1. Each section shows its file count. **Staged** compares HEAD with the
+   index. **Working tree** shows unstaged changes relative to the index.
+   Untracked files carry a **New** label and are compared with an empty file.
+   A partially staged file appears in both sections with separate diffs
+   and checkboxes.
 2. Check files under **Working tree**. The button beside the commit message
    changes to **Stage (N)**, where N is the number of checked working tree
    files. Press it to stage their full contents or deletions in one operation.
    This works with an empty message and keeps any draft.
-3. To unstage files, check them under **Staged**, open the small arrow beside
-   the button and choose **Unstage selected (N)**. This keeps local edits.
+3. Check one or more files under **Staged** to reveal the arrow beside the
+   main button. Click the arrow and choose **Unstage selected (N)** to
+   remove those changes from the index while keeping your local edits.
    Unstaging a rename includes its original path. For a staged file replaced
    by a directory, select all affected paths together. If both sections have
    checks, the main button stages the working tree selection and the arrow
@@ -114,9 +119,11 @@ checkbox to check the entire range, or a checked one to clear the range.
 Both endpoints are included. This works in either direction within each
 section and leaves all other checks unchanged. Ctrl-click or use a checkbox
 to toggle a single file. A plain click updates the diff and sets a new
-starting point without clearing checks. **Select all** applies to its
-section. **Clear selection** appears beside **Diff** when any boxes are checked.
-It clears both sections and becomes an **×** button in narrow windows.
+starting point without clearing checks.
+
+**Select all** checks files in its section. When any files are checked,
+**Clear selection** appears beside **Changes** and clears both sections.
+Link labels may be shorter in narrow windows.
 
 ### Drafts and errors
 

@@ -403,8 +403,8 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
             float_t const height = std::max( 1.f, space.y - console_->height() );
             // Each view keeps its own scroll position when the sidebar or console moves.
             ImGui::PushID( push_.active() ? -1 : int_t( visible_view() ) );
-            ImGui::PushStyleVar(
-                ImGuiStyleVar_WindowPadding, space.x < 400.f ? ImVec2( 8, 10 ) : ImVec2( 16, 14 ) );
+            auto const padding = space.x < 400.f ? ImVec2( 8, 10 ) : ImVec2( 16, 14 );
+            ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, padding );
             bool_t const show = ImGui::BeginChild(
                 "Selection", { 0, height }, ImGuiChildFlags_AlwaysUseWindowPadding );
             ImGui::PopStyleVar();
@@ -420,7 +420,9 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
             if( console_->expanded() )
             {
                 ImGui::SetCursorPosY( height );
+                ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, padding );
                 console_->draw( theme_, show_github_ ? nullptr : checkout_.current(), !busy() );
+                ImGui::PopStyleVar();
             }
         }
         ImGui::EndChild();

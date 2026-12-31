@@ -181,14 +181,15 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
     ImGui::PushFont( theme.fonts.code(), 0.f );
     motor::string_t const prompt = repo->name + "  [" + repo->branch + "]  >";
     auto const pos = ImGui::GetCursorScreenPos();
-    float_t const width = std::min( { ImGui::CalcTextSize( prompt.c_str() ).x, available * 0.38f,
-        std::max( 1.f, available - run_width - 2.f * spacing - 80.f ) } );
-    float_t const bottom = pos.y + ImGui::GetFrameHeight();
-    ImGui::Dummy( { width, ImGui::GetFrameHeight() } );
-    ImGui::PushClipRect( pos, { pos.x + width, bottom }, true );
+    float_t const limit = std::min(
+        available * 0.38f, std::max( 1.f, available - run_width - 2.f * spacing - 80.f ) );
+    // Keep the command marker visible and leave room for typing on narrow panels.
+    auto const label = ImGui::CalcTextSize( prompt.c_str() ).x <= limit
+                           ? prompt
+                           : orbit::fit_name( repo->name + " >", limit );
+    ImGui::Dummy( { ImGui::CalcTextSize( label.c_str() ).x, ImGui::GetFrameHeight() } );
     ImGui::GetWindowDrawList()->AddText( { pos.x, pos.y + ImGui::GetStyle().FramePadding.y },
-        ImGui::GetColorU32( theme.accent ), prompt.c_str() );
-    ImGui::PopClipRect();
+        ImGui::GetColorU32( theme.accent ), label.c_str() );
     if( ImGui::IsItemHovered() ) ImGui::SetTooltip( "%s", prompt.c_str() );
     ImGui::SameLine();
 
@@ -230,12 +231,14 @@ void_t orbit::console_panel::draw( orbit::theme_in_t theme,
     if( !expanded_ ) return;
     float_t const space = height();
 
-    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 8, 0 } );
-    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 6, 4 } );
+    bool_t const compact = ImGui::GetContentRegionAvail().x < 400.f;
+    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, compact ? ImVec2( 8, 6 ) : ImVec2( 12, 8 ) );
     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 8, 4 } );
     if( ImGui::BeginChild( "Git console", { 0, space }, ImGuiChildFlags_AlwaysUseWindowPadding,
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse ) )
     {
+        // The resize handle stays on the divider. Keep the workspace inset below the prompt.
+        ImGui::SetCursorPosY( 0.f );
         draw_header( theme );
         if( expanded_ )
         {
@@ -246,5 +249,5 @@ void_t orbit::console_panel::draw( orbit::theme_in_t theme,
         }
     }
     ImGui::EndChild();
-    ImGui::PopStyleVar( 3 );
+    ImGui::PopStyleVar( 2 );
 }

@@ -41,6 +41,7 @@ class changes_panel
         return pending_.valid();
     }
 
+    void_t draw_options( bool_ref_t pretty );
     // Return true after a write so the workspace can reload status.
     bool_t draw( orbit::theme_in_t theme, bool_ref_t pretty );
 
@@ -66,9 +67,9 @@ class changes_panel
     void_t set_checked(
         bool_t const staged, std::size_t const row, bool_t const range, bool_t const checked );
     void_t draw_group( orbit::theme_in_t theme, bool_t const staged );
-    void_t draw_selection( orbit::theme_in_t theme );
+    void_t draw_title( orbit::theme_in_t theme, float_t const width );
     void_t draw_files( orbit::theme_in_t theme, bool_ref_t pretty );
-    void_t draw_rows( orbit::theme_in_t theme, float_t const height );
+    void_t draw_rows( orbit::theme_in_t theme );
     void_t draw_editor( orbit::theme_in_t theme );
     void_t draw_diff( orbit::theme_in_t theme, bool_ref_t pretty );
 

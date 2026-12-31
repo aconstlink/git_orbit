@@ -9,6 +9,8 @@ namespace
 {
 using namespace motor::core::types;
 
+constexpr char_cptr_t copy_directory_label = "Copy working directory";
+
 bool_t flat_button( char_cptr_t const id, float_t const width )
 {
     ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
@@ -26,19 +28,26 @@ void_t draw_repository_icon( float_t const x, float_t const y )
     auto * draw = ImGui::GetWindowDrawList();
     auto const color = ImGui::GetColorU32( ImGuiCol_Text );
     constexpr float_t stroke = 1.6f;
-    draw->AddRect( { x - 7, y - 9 }, { x + 7, y + 4 }, color, 2.f, stroke );
-    draw->PathLineTo( { x - 7, y + 2 } );
-    draw->PathLineTo( { x - 7, y + 7 } );
-    draw->PathLineTo( { x - 5, y + 9 } );
-    draw->PathLineTo( { x - 2, y + 9 } );
+    constexpr float_t ribbon = 2.5f;
+
+    // Keep the cover and page edges on one contour, leaving a gap for the bookmark.
+    draw->PathLineTo( { x - ribbon, y + 7 } );
+    draw->PathArcToFast( { x - 5, y + 5 }, 2.f, 3, 6 );
+    draw->PathArcToFast( { x - 5, y - 7 }, 2.f, 6, 9 );
+    draw->PathArcToFast( { x + 5, y - 7 }, 2.f, 9, 12 );
+    draw->PathArcToFast( { x + 5, y + 5 }, 2.f, 0, 3 );
+    draw->PathLineTo( { x + ribbon, y + 7 } );
     draw->PathStroke( color, stroke );
-    draw->PathLineTo( { x, y + 4 } );
-    draw->PathLineTo( { x, y + 10 } );
-    draw->PathLineTo( { x + 2, y + 8 } );
-    draw->PathLineTo( { x + 4, y + 10 } );
-    draw->PathLineTo( { x + 4, y + 4 } );
+
+    draw->PathLineTo( { x - 7, y + 3 } );
+    draw->PathLineTo( { x + 7, y + 3 } );
     draw->PathStroke( color, stroke );
-    draw->AddLine( { x + 7, y + 4 }, { x + 7, y + 9 }, color, stroke );
+    draw->PathLineTo( { x - ribbon, y + 3 } );
+    draw->PathLineTo( { x - ribbon, y + 9 } );
+    draw->PathLineTo( { x, y + 7 } );
+    draw->PathLineTo( { x + ribbon, y + 9 } );
+    draw->PathLineTo( { x + ribbon, y + 3 } );
+    draw->PathStroke( color, stroke );
 }
 
 // Names are literal, including "##". If space runs out, keep the leaf visible.
@@ -46,12 +55,9 @@ void_t draw_name( motor::string_in_t name, float_t const left, float_t const rig
 {
     auto const p = ImGui::GetItemRectMin();
     auto const q = ImGui::GetItemRectMax();
-    auto const size = ImGui::CalcTextSize( name.c_str() );
-    auto const x = std::min( p.x + left, q.x - right - size.x );
-    ImGui::PushClipRect( { p.x + left, p.y }, { q.x - right, q.y }, true );
-    ImGui::GetWindowDrawList()->AddText( { x, p.y + ( q.y - p.y - size.y ) * 0.5f },
-        ImGui::GetColorU32( ImGuiCol_Text ), name.c_str() );
-    ImGui::PopClipRect();
+    auto const label = orbit::fit_name( name, q.x - p.x - left - right );
+    ImGui::GetWindowDrawList()->AddText( { p.x + left, ( p.y + q.y - ImGui::GetFontSize() ) * .5f },
+        ImGui::GetColorU32( ImGuiCol_Text ), label.c_str() );
 }
 
 bool_t checkout_row(
@@ -147,7 +153,7 @@ orbit::checkout_switcher::action orbit::checkout_switcher::actions_menu()
 {
     if( ImGui::MenuItem( "Refresh" ) ) return orbit::checkout_switcher::action::refresh;
     if( ImGui::MenuItem( "Push preview" ) ) return orbit::checkout_switcher::action::push;
-    if( ImGui::MenuItem( "Copy working directory" ) )
+    if( ImGui::MenuItem( copy_directory_label ) )
     {
         auto const path = current()->path.u8string();
         ImGui::SetClipboardText( motor::string_t( path.begin(), path.end() ).c_str() );
@@ -175,15 +181,18 @@ orbit::checkout_switcher::action orbit::checkout_switcher::draw(
     for( std::size_t i = 1; i < trail_.size(); ++i ) name += " / " + trail_[ i ].name;
 
     // Give the active checkout priority and reserve the swap icon even in narrow windows.
-    constexpr float_t gap = 4.f;
+    bool_t const compact = width < 300.f;
+    float_t const gap = compact ? 4.f : 10.f;
     constexpr float_t swap_width = 34.f;
-    constexpr float_t left = 34.f;
-    constexpr float_t right = 28.f;
+    float_t const left = compact ? 34.f : 38.f;
+    float_t const right = compact ? 28.f : 40.f;
     float_t const available = width - ( target ? swap_width + gap : 0.f );
     if( trail_.size() > 1 && ImGui::CalcTextSize( name.c_str() ).x + left + right > available )
         name = current()->name;
     float_t const name_width = ImGui::CalcTextSize( name.c_str() ).x;
-    bool_t const show_active_name = available >= left + right + std::min( name_width, 24.f );
+    // The icon alone is clearer than an ellipsis without any visible name.
+    float_t const min_label = ImGui::CalcTextSize( "...WW" ).x;
+    bool_t const show_active_name = available >= left + right + std::min( name_width, min_label );
     float_t const choice_width = show_active_name ? std::min( name_width + left + right, available )
                                                   : std::min( 48.f, available );
 
@@ -193,33 +202,44 @@ orbit::checkout_switcher::action orbit::checkout_switcher::draw(
     auto const y = ( p.y + q.y ) * 0.5f;
     auto * draw = ImGui::GetWindowDrawList();
     draw_repository_icon( p.x + ( show_active_name ? 16.f : 13.f ), y );
-    draw->PathLineTo( { q.x - 19, y - 2 } );
-    draw->PathLineTo( { q.x - 14, y + 3 } );
-    draw->PathLineTo( { q.x - 9, y - 2 } );
+    float_t const chevron = q.x - ( compact ? 14.f : 16.f );
+    draw->PathLineTo( { chevron - 6, y - 3 } );
+    draw->PathLineTo( { chevron, y + 3 } );
+    draw->PathLineTo( { chevron + 6, y - 3 } );
     draw->PathStroke( ImGui::GetColorU32( theme.muted ), 1.6f );
     if( show_active_name ) draw_name( name, left, right );
     if( ImGui::IsItemHovered() )
     {
         auto const path = current()->path.u8string();
-        ImGui::BeginTooltip();
-        ImGui::PushTextWrapPos(
-            ImGui::GetCursorPosX() + std::min( 420.f, ImGui::GetIO().DisplaySize.x - 56.f ) );
-        ImGui::TextUnformatted( motor::string_t( path.begin(), path.end() ).c_str() );
-        ImGui::TextDisabled( "Select a checkout or open repository actions" );
-        ImGui::PopTextWrapPos();
-        ImGui::EndTooltip();
+        ImGui::PushFont( theme.fonts.body(), 16.f );
+        if( ImGui::BeginTooltip() )
+        {
+            ImGui::PushTextWrapPos(
+                ImGui::GetCursorPosX() + std::min( 420.f, ImGui::GetIO().DisplaySize.x - 56.f ) );
+            ImGui::TextUnformatted( motor::string_t( path.begin(), path.end() ).c_str() );
+            ImGui::TextDisabled( "Select a checkout or open repository actions" );
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+        ImGui::PopFont();
     }
     if( open ) ImGui::OpenPopup( "Checkouts" );
-    ImGui::SetNextWindowPos( { p.x, q.y + 4 } );
-    ImGui::SetNextWindowSizeConstraints(
-        { choice_width, 0 }, { std::max( choice_width, ImGui::GetIO().DisplaySize.x - p.x - 12.f ),
-                                 ImGui::GetIO().DisplaySize.y * 0.65f } );
+    // Shift the popup left only when the longest action would run off the right edge.
+    ImGui::PushFont( theme.fonts.body(), 16.f );
+    auto const display = ImGui::GetIO().DisplaySize;
+    float_t const action_width = ImGui::CalcTextSize( copy_directory_label ).x + 64.f;
+    float_t const menu_x = std::clamp( display.x - 12.f - action_width, 12.f, p.x );
+    ImGui::SetNextWindowPos( { menu_x, q.y + 4 } );
+    ImGui::SetNextWindowSizeConstraints( { choice_width, 0 },
+        { std::max( choice_width, display.x - menu_x - 12.f ), display.y * 0.65f } );
+    auto selected = orbit::checkout_switcher::action::none;
     if( ImGui::BeginPopup( "Checkouts" ) )
     {
-        auto const selected = menu( theme );
+        selected = menu( theme );
         ImGui::EndPopup();
-        if( selected != orbit::checkout_switcher::action::none ) return selected;
     }
+    ImGui::PopFont();
+    if( selected != orbit::checkout_switcher::action::none ) return selected;
 
     if( target )
     {

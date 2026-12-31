@@ -3,11 +3,15 @@
 #include <theme_preference.h>
 
 #include <motor/base/macros/typedef.h>
+#include <motor/std/string>
 #include <imgui.h>
 
 namespace orbit
 {
 using namespace motor::core::types;
+
+// Fit a single-line name to the current font, preserving the distinguishing end.
+motor::string_t fit_name( motor::string_in_t name, float_t const width );
 
 // ImGui owns the fonts. Keep their handles local to the workspace's atlas.
 class typography

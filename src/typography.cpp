@@ -2,6 +2,8 @@
 
 #include <motor/std/filesystem>
 
+#include <cmath>
+
 #if defined( _WIN32 )
 #include <windows.h>
 #endif
@@ -43,4 +45,26 @@ void_t orbit::typography::load( ImFontAtlas & atlas )
     regular_ = load_font( atlas, fonts / "DejaVuSans.ttf", 1.05f );
     if( regular_ ) semibold_ = load_font( atlas, fonts / "DejaVuSans-Bold.ttf", 1.05f );
 #endif
+}
+
+motor::string_t orbit::fit_name( motor::string_in_t name, float_t const width )
+{
+    if( ImGui::CalcTextSize( name.c_str() ).x <= width ) return name;
+    auto * const font = ImGui::GetFont();
+    char_cptr_t const dots = font->IsGlyphInFont( 0x2026 ) ? "\xe2\x80\xa6" : "...";
+    float_t remaining = std::floor( width ) - ImGui::CalcTextSize( dots ).x;
+    if( remaining < 0.f ) return {};
+
+    // Walk back over complete UTF-8 characters. Only measure the visible suffix.
+    auto const first = name.c_str();
+    auto begin = first + name.size();
+    while( begin > first )
+    {
+        auto prev = begin - 1;
+        while( prev > first && ( *prev & 0xc0 ) == 0x80 ) --prev;
+        remaining -= font->CalcTextSizeA( ImGui::GetFontSize(), FLT_MAX, 0.f, prev, begin ).x;
+        if( remaining < 0.f ) break;
+        begin = prev;
+    }
+    return motor::string_t( dots ) + begin;
 }

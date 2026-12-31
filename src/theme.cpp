@@ -30,8 +30,7 @@ void_t orbit::theme::apply( orbit::theme_mode const preset )
     warning = color( 0xffc77d, 0x824400 );
     info = color( 0x96c2ff, 0x17509d );
     negative = color( 0xff9191, 0xb0243b );
-    staged_header = color( 0x184241, 0xd9f2ea );
-    worktree_header = color( 0x453526, 0xffefd7 );
+    file_selection = color( 0x184241, 0xd9f2ea );
     diff_added = color( 0x173d32, 0xd6f5df );
     diff_removed = color( 0x492631, 0xffdfe3 );
     transcript = color( 0x0a0e15, 0xf3f7fb );
@@ -54,7 +53,7 @@ void_t orbit::theme::apply( orbit::theme_mode const preset )
     colors[ ImGuiCol_TitleBg ] = colors[ ImGuiCol_FrameBg ];
     colors[ ImGuiCol_TitleBgActive ] = color( 0x203648, 0xdbe8f2 );
     colors[ ImGuiCol_CheckMark ] = accent;
-    colors[ ImGuiCol_CheckboxSelectedBg ] = staged_header;
+    colors[ ImGuiCol_CheckboxSelectedBg ] = file_selection;
     colors[ ImGuiCol_Button ] = color( 0x243647, 0xdbe5ef );
     colors[ ImGuiCol_ButtonHovered ] = color( 0x2e5263, 0xc9dce9 );
     colors[ ImGuiCol_ButtonActive ] = color( 0x266366, 0xb7d4e5 );

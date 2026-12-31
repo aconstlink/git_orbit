@@ -46,8 +46,8 @@ void_t check_theme( orbit::theme_ref_t theme, orbit::theme_mode const mode )
             ImGuiCol_HeaderHovered, ImGuiCol_HeaderActive, ImGuiCol_TextSelectedBg } )
         readable( text, colors[ background ], "Control or selection contrast" );
 
-    readable( theme.accent, theme.staged_header, "Staged header contrast" );
-    readable( theme.warning, theme.worktree_header, "Working tree header contrast" );
+    readable( text, theme.file_selection, "Selected file path contrast" );
+    readable( theme.accent, theme.file_selection, "Selected new file marker contrast" );
     readable( text, theme.diff_added, "Added line contrast" );
     readable( text, theme.diff_removed, "Removed line contrast" );
     readable( text, theme.transcript, "Console contrast" );

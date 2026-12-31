@@ -17,8 +17,7 @@ constexpr orbit::core::change_kind groups[] = { orbit::core::change_kind::staged
     orbit::core::change_kind::unstaged, orbit::core::change_kind::untracked };
 
 constexpr float_t stacked_width = 600.f;
-constexpr float_t message_height = 62.f;
-constexpr ImVec2 compact_padding{ 6, 2 };
+constexpr float_t message_height = 48.f;
 
 auto const & paths_for( orbit::core::status_in_t status, orbit::core::change_kind const kind )
 {
@@ -27,30 +26,50 @@ auto const & paths_for( orbit::core::status_in_t status, orbit::core::change_kin
     return status.untracked;
 }
 
-ImVec4 change_color( orbit::theme_in_t theme, orbit::core::change_kind const kind )
+// Space permitting, keep the full action label and right-align it with the path column.
+bool_t action_link( char_cptr_t const label, char_cptr_t const compact, float_t const right )
 {
-    if( kind == orbit::core::change_kind::staged ) return theme.accent;
-    if( kind == orbit::core::change_kind::unstaged ) return theme.warning;
-    return theme.info;
+    auto const size = ImGui::CalcTextSize( label ).x;
+    bool_t const shorten = right - size < ImGui::GetCursorPosX();
+    char_cptr_t const text = shorten ? compact : label;
+    ImGui::SetCursorPosX(
+        std::max( ImGui::GetCursorPosX(), right - ImGui::CalcTextSize( text ).x ) );
+    bool_t const clicked = ImGui::TextLink( text );
+    if( shorten ) ImGui::SetItemTooltip( "%s", label );
+    return clicked;
 }
 
-// Match the icon to the actual position of the preview pane.
-void_t draw_split_icon( bool_t const stacked, bool_t const visible )
+// Keep the end of long paths visible. A filename can contain literal ImGui ID markers.
+void_t draw_path( orbit::theme_in_t theme, motor::string_in_t path, bool_t const selected,
+    bool_t const untracked )
 {
-    auto const top = ImGui::GetItemRectMin();
-    float_t const center = top.y + ImGui::GetItemRectSize().y * 0.5f;
-    ImVec2 const min{ top.x + 8.f, center - 6.f };
-    ImVec2 const max{ min.x + 16.f, center + 6.f };
     auto * draw = ImGui::GetWindowDrawList();
+    auto const p = ImGui::GetItemRectMin();
+    auto const q = ImGui::GetItemRectMax();
+    float_t const center = ( p.y + q.y ) * .5f;
+    float_t const x = p.x + 10.f;
+    float_t right = q.x - 7.f;
+    if( untracked )
+    {
+        right -= ImGui::CalcTextSize( "New" ).x;
+        draw->AddText( { right, center - ImGui::GetFontSize() * .5f },
+            ImGui::GetColorU32( theme.accent ), "New" );
+        right -= 10.f;
+    }
+    ImGui::PushFont( selected ? theme.fonts.strong() : theme.fonts.body(), 18.f );
+    float_t const y = center - ImGui::GetFontSize() * .5f;
+    auto const width = ImGui::CalcTextSize( path.c_str() ).x;
     auto const color = ImGui::GetColorU32( ImGuiCol_Text );
-    draw->AddRect( min, max, color, 2.f );
-
-    ImVec2 const split = stacked ? ImVec2( min.x + 2, center ) : ImVec2( min.x + 8, min.y + 2 );
-    ImVec2 const end{ max.x - 2, max.y - 2 };
-    if( visible )
-        draw->AddRectFilled( split, end, color, 1.f );
+    if( width > right - x )
+    {
+        draw->AddText( { x, y }, ImGui::GetColorU32( theme.muted ), "..." );
+        draw->PushClipRect( { x + ImGui::CalcTextSize( "..." ).x, p.y }, { right, q.y }, true );
+        draw->AddText( { right - width, y }, color, path.c_str() );
+        draw->PopClipRect();
+    }
     else
-        draw->AddLine( split, stacked ? ImVec2( end.x, center ) : ImVec2( split.x, end.y ), color );
+        draw->AddText( { x, y }, color, path.c_str() );
+    ImGui::PopFont();
 }
 
 char_cptr_t change_label( orbit::core::change_kind const kind )
@@ -250,63 +269,39 @@ void_t orbit::changes_panel::set_checked(
     }
 }
 
-void_t orbit::changes_panel::draw_selection( orbit::theme_in_t theme )
+void_t orbit::changes_panel::draw_options( bool_ref_t pretty )
 {
-    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, compact_padding );
-    auto const width = ImGui::GetContentRegionAvail().x;
-    auto const diff_width = ImGui::CalcTextSize( "Diff" ).x + 38.f;
-    auto const diff_x = ImGui::GetCursorPosX() + width - diff_width;
-    constexpr float_t gap = 6.f;
-    bool_t const marked = !staged_.marked.empty() || !worktree_.marked.empty();
-    auto const available =
-        width - diff_width - gap - ( marked ? ImGui::GetFrameHeight() + gap : 0.f );
-    ImGui::AlignTextToFramePadding();
-    ImGui::PushFont( theme.fonts.strong(), 0.f );
-    ImGui::TextUnformatted(
-        !status_->clean() && available < ImGui::CalcTextSize( "Commit message" ).x
-            ? "Message"
-            : "Commit message" );
-    ImGui::PopFont();
-    if( !status_->clean() )
-    {
-        if( marked )
-        {
-            auto const full = ImGui::CalcTextSize( "Clear selection" ).x + 2.f * compact_padding.x;
-            bool_t const compact =
-                width < ImGui::GetItemRectSize().x + full + diff_width + gap * 2.f;
-            auto const size = compact ? ImGui::GetFrameHeight() : full;
-            ImGui::SameLine();
-            ImGui::SetCursorPosX( diff_x - gap - size );
-            if( ImGui::Button( compact ? "##clear-selection" : "Clear selection", { size, 0 } ) )
-            {
-                staged_ = {};
-                worktree_ = {};
-            }
-            if( compact )
-            {
-                auto const corner = ImGui::GetItemRectMin();
-                auto const x = corner.x + size * 0.5f;
-                auto const y = corner.y + size * 0.5f;
-                auto const color = ImGui::GetColorU32( ImGuiCol_Text );
-                auto * draw = ImGui::GetWindowDrawList();
-                draw->AddLine( { x - 4, y - 4 }, { x + 4, y + 4 }, color, 1.5f );
-                draw->AddLine( { x + 4, y - 4 }, { x - 4, y + 4 }, color, 1.5f );
-                ImGui::SetItemTooltip( "Clear selection" );
-            }
-        }
+    ImGui::MenuItem( "Show diff", nullptr, &show_diff_ );
+    ImGui::MenuItem( "Pretty", nullptr, &pretty );
+}
 
-        ImGui::SameLine();
-        ImGui::SetCursorPosX( diff_x );
-        ImGui::PushStyleVar( ImGuiStyleVar_ButtonTextAlign, { 1.f, 0.5f } );
-        if( show_diff_ ) theme.push_action();
-        bool_t const toggle = ImGui::Button( "Diff", { diff_width, 0 } );
-        draw_split_icon( width < stacked_width, show_diff_ );
-        if( show_diff_ ) orbit::theme::pop_action();
-        ImGui::PopStyleVar();
-        if( toggle ) show_diff_ = !show_diff_;
-        ImGui::SetItemTooltip( show_diff_ ? "Hide diff preview" : "Show diff preview" );
+void_t orbit::changes_panel::draw_title( orbit::theme_in_t theme, float_t const width )
+{
+    auto const start = ImGui::GetCursorPos();
+    float_t right = start.x + width - 6.f;
+    ImGui::SetCursorPos( { start.x + 6.f, start.y + 1.f } );
+    ImGui::PushFont( theme.fonts.strong(), 24.f );
+    ImGui::TextUnformatted( "Changes" );
+    ImGui::PopFont();
+
+    bool_t const marked = !staged_.marked.empty() || !worktree_.marked.empty();
+    auto const x = start.x + 6.f + ImGui::GetItemRectSize().x + 8.f;
+    if( !show_diff_ && !status_->clean() )
+    {
+        ImGui::SetCursorPos( { x + ( marked ? 50.f : 0.f ), start.y + 7.f } );
+        if( action_link( "Show diff", "Diff", right ) ) show_diff_ = true;
+        right = ImGui::GetItemRectMin().x - ImGui::GetWindowPos().x - 14.f;
     }
-    ImGui::PopStyleVar();
+    if( marked )
+    {
+        ImGui::SetCursorPos( { x, start.y + 7.f } );
+        if( action_link( "Clear selection", "Clear", right ) )
+        {
+            staged_ = {};
+            worktree_ = {};
+        }
+    }
+    ImGui::SetCursorPos( { start.x, start.y + 40.f } );
 }
 
 void_t orbit::changes_panel::draw_group( orbit::theme_in_t theme, bool_t const staged )
@@ -315,33 +310,20 @@ void_t orbit::changes_panel::draw_group( orbit::theme_in_t theme, bool_t const s
         staged ? status_->staged.size() : status_->unstaged.size() + status_->untracked.size();
     if( total == 0 ) return;
 
-    auto & side = staged ? staged_ : worktree_;
-    auto const label = staged ? "Staged" : "Working tree";
-    auto const color = staged ? theme.accent : theme.warning;
-    auto const background =
-        ImGui::GetColorU32( staged ? theme.staged_header : theme.worktree_header );
-
-    ImGui::PushID( label );
-    ImGui::TableNextRow();
-    ImGui::TableSetBgColor( ImGuiTableBgTarget_RowBg0, background );
-    ImGui::TableNextColumn();
-    auto const pos = ImGui::GetCursorScreenPos();
-    ImGui::GetWindowDrawList()->AddRectFilled( pos,
-        { pos.x + 4.f, pos.y + ImGui::GetTextLineHeight() }, ImGui::GetColorU32( color ), 2.f );
-    ImGui::TableNextColumn();
+    if( !staged && !status_->staged.empty() ) ImGui::Dummy( { 0, 12 } );
+    auto const start = ImGui::GetCursorPos();
     float_t const width = ImGui::GetContentRegionAvail().x;
-    float_t const right = ImGui::GetCursorPosX() + width;
-    ImGui::PushFont( theme.fonts.strong(), 0.f );
-    ImGui::TextColored( color, "%s  %zu", label, total );
+    auto const p = ImGui::GetCursorScreenPos();
+    auto const label = staged ? "Staged" : "Working tree";
+    ImGui::PushID( label );
+    ImGui::SetCursorPos( { start.x + 6, start.y + 7 } );
+    ImGui::PushFont( theme.fonts.strong(), 19.f );
+    ImGui::Text( "%s (%zu)", label, total );
     ImGui::PopFont();
-
-    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 2, 0 } );
-    float_t const button_width = ImGui::CalcTextSize( "Select all" ).x + 4.f;
-    if( ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x + button_width <= width )
-        ImGui::SameLine();
-    ImGui::SetCursorPosX( std::max( ImGui::GetCursorPosX(), right - button_width ) );
-    if( ImGui::SmallButton( "Select all" ) )
+    ImGui::SetCursorPos( { start.x + ImGui::GetItemRectSize().x + 14, start.y + 10 } );
+    if( action_link( "Select all", "All", start.x + width - 7 ) )
     {
+        auto & side = staged ? staged_ : worktree_;
         for( auto const kind : groups )
         {
             if( ( kind == orbit::core::change_kind::staged ) != staged ) continue;
@@ -349,11 +331,13 @@ void_t orbit::changes_panel::draw_group( orbit::theme_in_t theme, bool_t const s
                 if( !path.ends_with( '/' ) ) side.marked[ path ] = kind;
         }
     }
-    ImGui::PopStyleVar();
     ImGui::PopID();
+    ImGui::GetWindowDrawList()->AddLine( { p.x + 6, p.y + 37 }, { p.x + width - 4, p.y + 37 },
+        ImGui::GetColorU32( ImGuiCol_Border ) );
+    ImGui::SetCursorPos( { start.x, start.y + 38 } );
 }
 
-void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme, float_t const height )
+void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme )
 {
     // Motor reports the two sides separately, without always sending ImGuiMod_* events.
     auto const & io = ImGui::GetIO();
@@ -361,175 +345,204 @@ void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme, float_t const h
                          ImGui::IsKeyDown( ImGuiKey_RightShift );
     bool_t const ctrl = io.KeyCtrl || ImGui::IsKeyDown( ImGuiKey_LeftCtrl ) ||
                         ImGui::IsKeyDown( ImGuiKey_RightCtrl );
-
-    bool_t const compact = ImGui::GetContentRegionAvail().x < 390.f;
-    float_t label_width = 19.f;
-    if( !compact )
-        for( auto const kind : groups )
-            label_width =
-                std::max( label_width, ImGui::CalcTextSize( change_label( kind ) ).x + 12.f );
-    ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, { 6, 6 } );
-    if( ImGui::BeginTable( "Changed paths", 2,
-            ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_NoSavedSettings,
-            { 0, height } ) )
+    auto const width = ImGui::GetContentRegionAvail().x;
+    auto * draw = ImGui::GetWindowDrawList();
+    constexpr float_t height = 32.f;
+    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 0, 0 } );
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 0, 0 } );
+    ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 3.f );
+    ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.f );
+    ImGui::PushStyleColor( ImGuiCol_FrameBg, ImVec4( 0, 0, 0, 0 ) );
+    ImGui::PushStyleColor( ImGuiCol_BorderShadow, ImVec4( 0, 0, 0, 0 ) );
+    auto outline = theme.muted;
+    outline.w = 0.8f;
+    for( auto const kind : groups )
     {
-        ImGui::TableSetupColumn(
-            "Mark", ImGuiTableColumnFlags_WidthFixed, ImGui::GetTextLineHeight() + 2 );
-        ImGui::TableSetupColumn( "File", ImGuiTableColumnFlags_WidthStretch );
-
-        for( auto const kind : groups )
+        auto const & paths = paths_for( *status_, kind );
+        auto const label = change_label( kind );
+        bool_t const staged = kind == orbit::core::change_kind::staged;
+        bool_t const untracked = kind == orbit::core::change_kind::untracked;
+        if( !untracked ) draw_group( theme, staged );
+        auto & side = staged ? staged_ : worktree_;
+        auto const offset = untracked ? status_->unstaged.size() : 0;
+        ImGui::PushID( label );
+        ImGuiListClipper clipper;
+        clipper.Begin( int_t( paths.size() ), height );
+        while( clipper.Step() )
         {
-            auto const & paths = paths_for( *status_, kind );
-            auto const label = change_label( kind );
-            bool_t const staged = kind == orbit::core::change_kind::staged;
-            if( kind != orbit::core::change_kind::untracked ) draw_group( theme, staged );
-            auto & side = staged ? staged_ : worktree_;
-            auto const offset =
-                kind == orbit::core::change_kind::untracked ? status_->unstaged.size() : 0;
-            ImGui::PushID( label );
-            ImGuiListClipper clipper;
-            clipper.Begin( int_t( paths.size() ) );
-            while( clipper.Step() )
+            for( int_t i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i )
             {
-                for( int_t i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i )
+                ImGui::PushID( i );
+                auto const row = offset + std::size_t( i );
+                auto const & path = paths[ i ];
+                bool_t const eligible = !path.ends_with( '/' );
+                bool_t checked = eligible && side.marked.contains( path );
+                bool_t const selected = kind == selected_kind_ && path == selected_path_;
+                auto const p = ImGui::GetCursorScreenPos();
+                if( selected )
                 {
-                    ImGui::PushID( i );
-                    ImGui::TableNextRow();
-                    ImGui::TableNextColumn();
-                    auto const row = offset + std::size_t( i );
-                    auto const & path = paths[ i ];
-                    bool_t const eligible = !path.ends_with( '/' );
-                    bool_t checked = eligible && side.marked.contains( path );
+                    draw->AddRectFilled( p, { p.x + width, p.y + height },
+                        ImGui::GetColorU32( theme.file_selection ) );
+                    draw->AddRectFilled(
+                        p, { p.x + 4, p.y + height }, ImGui::GetColorU32( theme.accent ) );
+                }
+                else
+                    draw->AddLine( { p.x + 6, p.y + height - 1 },
+                        { p.x + width - 4, p.y + height - 1 },
+                        ImGui::GetColorU32( ImGuiCol_Border ) );
+
+                if( eligible )
+                {
+                    ImGui::SetCursorScreenPos( { p.x + 13, p.y + 8 } );
+                    ImGui::PushStyleColor( ImGuiCol_Border, outline );
+                    if( ImGui::Checkbox( "##mark", &checked ) )
+                        set_checked( staged, row, shift, checked );
+                    ImGui::PopStyleColor();
+                    ImGui::SetItemTooltip( "Select for %s. Shift-click to check or clear a range.",
+                        staged ? "unstaging" : "staging" );
+                }
+
+                ImGui::SetCursorScreenPos( { p.x + 35, p.y } );
+                if( selected )
+                    ImGui::PushStyleColor( ImGuiCol_HeaderHovered, theme.file_selection );
+                if( ImGui::Selectable(
+                        "##file", false, ImGuiSelectableFlags_SelectOnNav, { 0, height } ) )
+                {
                     if( eligible )
                     {
-                        ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 1, 1 } );
-                        if( ImGui::Checkbox( "##mark", &checked ) )
-                            set_checked( staged, row, shift, checked );
-                        ImGui::PopStyleVar();
-                        if( ImGui::IsItemHovered() )
-                            ImGui::SetTooltip(
-                                "Select for %s. Shift-click to check or clear a range.",
-                                staged ? "unstaging" : "staging" );
-                    }
-
-                    ImGui::TableNextColumn();
-                    auto const pos = ImGui::GetCursorScreenPos();
-                    bool_t const selected = kind == selected_kind_ && path == selected_path_;
-                    if( ImGui::Selectable( "##file", selected || checked,
-                            ImGuiSelectableFlags_SelectOnNav,
-                            { 0, ImGui::GetTextLineHeight() + 2 } ) )
-                    {
-                        if( eligible )
-                        {
-                            if( ctrl || shift )
-                                set_checked( staged, row, shift, !checked );
-                            else
-                                side.anchor = row;
-                        }
-                        if( !selected )
-                        {
-                            selected_kind_ = kind;
-                            selected_path_ = path;
-                            invalidate_diff();
-                        }
-                    }
-
-                    // The state and path share one selection target.
-                    auto * draw = ImGui::GetWindowDrawList();
-                    if( compact )
-                        draw->AddCircleFilled( { pos.x + 5, pos.y + 9 }, 4,
-                            ImGui::GetColorU32( change_color( theme, kind ) ) );
-                    else
-                        draw->AddText(
-                            pos, ImGui::GetColorU32( change_color( theme, kind ) ), label );
-                    auto const source = status_->renames.find( path );
-                    motor::string_t rename;
-                    if( staged && source != status_->renames.end() )
-                        rename = source->second + " -> " + path;
-                    auto const & text = rename.empty() ? path : rename;
-                    if( selected ) ImGui::PushFont( theme.fonts.strong(), 0.f );
-                    draw->AddText( { pos.x + label_width, pos.y },
-                        ImGui::GetColorU32( ImGuiCol_Text ), text.c_str() );
-                    if( selected ) ImGui::PopFont();
-                    if( ImGui::IsItemHovered() )
-                    {
-                        if( eligible )
-                            ImGui::SetTooltip(
-                                "%s   %s\nShift-click to check or clear a range. Ctrl-click "
-                                "to toggle a file.",
-                                label, text.c_str() );
+                        if( ctrl || shift )
+                            set_checked( staged, row, shift, !checked );
                         else
-                            ImGui::SetTooltip( "%s   %s", label, text.c_str() );
+                            side.anchor = row;
                     }
-
-                    ImGui::PopID();
+                    if( !selected )
+                    {
+                        selected_kind_ = kind;
+                        selected_path_ = path;
+                        invalidate_diff();
+                    }
                 }
+                if( selected ) ImGui::PopStyleColor();
+                auto const source = status_->renames.find( path );
+                motor::string_t rename;
+                if( staged && source != status_->renames.end() )
+                    rename = source->second + " -> " + path;
+                auto const & text = rename.empty() ? path : rename;
+                draw_path( theme, text, selected, untracked );
+                if( ImGui::IsItemHovered() )
+                {
+                    if( eligible )
+                        ImGui::SetTooltip(
+                            "%s   %s\nShift-click to check or clear a range. Ctrl-click "
+                            "to toggle a file.",
+                            label, text.c_str() );
+                    else
+                        ImGui::SetTooltip( "%s   %s", label, text.c_str() );
+                }
+                ImGui::PopID();
             }
-            ImGui::PopID();
         }
-        ImGui::EndTable();
+        ImGui::PopID();
     }
-    ImGui::PopStyleVar();
+    ImGui::PopStyleColor( 2 );
+    ImGui::PopStyleVar( 4 );
 }
 
 void_t orbit::changes_panel::draw_files( orbit::theme_in_t theme, bool_ref_t pretty )
 {
-    auto const & style = ImGui::GetStyle();
+    auto const start = ImGui::GetCursorScreenPos();
     auto const space = ImGui::GetContentRegionAvail();
-    bool_t const stacked = space.x < stacked_width;
     bool_t const split = show_diff_ && !status_->clean();
-    auto const editor = message_height + ImGui::GetTextLineHeight() + 2.f * compact_padding.y +
-                        3.f * style.ItemSpacing.y + 1.f;
-    float_t const height = std::max( stacked && split ? 280.f : 144.f, space.y - editor );
-    if( status_->clean() )
-    {
-        ImGui::TextColored( theme.accent, "Working tree clean" );
-        ImGui::Dummy( { 0, height - ImGui::GetTextLineHeightWithSpacing() } );
-        return;
-    }
-    if( !show_diff_ )
-    {
-        draw_rows( theme, height );
-        return;
-    }
-
-    // Constrain the draggable divider so neither pane can hide the other.
-    auto const gap = style.ItemSpacing;
-    ImVec2 const left_size =
-        stacked ? ImVec2( space.x, height * 0.4f ) : ImVec2( space.x * 0.48f, height );
+    bool_t const stacked = split && space.x < stacked_width;
+    constexpr float_t gap = 16.f;
+    float_t const editor = 14.f + 19.f + ImGui::GetStyle().ItemSpacing.y + message_height + 8.f;
+    float_t const height = std::max( stacked ? 288.f : 144.f, space.y - editor );
+    ImVec2 list_size{ space.x, height };
+    ImGuiChildFlags flags = ImGuiChildFlags_None;
     if( stacked )
-        ImGui::SetNextWindowSizeConstraints( { space.x, 100 }, { space.x, height - gap.y - 144 } );
-    else
-        ImGui::SetNextWindowSizeConstraints( { 280, height }, { space.x - gap.x - 250, height } );
-
-    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 4, 4 } );
-    if( ImGui::BeginChild( stacked ? "Files above" : "Files beside", left_size,
-            ImGuiChildFlags_Borders |
-                ( stacked ? ImGuiChildFlags_ResizeY : ImGuiChildFlags_ResizeX ),
-            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar ) )
     {
-        draw_rows( theme, 0 );
+        flags = ImGuiChildFlags_ResizeY;
+        list_size.y = height * 0.44f;
+        ImGui::SetNextWindowSizeConstraints( { space.x, 120 }, { space.x, height - gap - 132 } );
+    }
+    else if( split )
+    {
+        flags = ImGuiChildFlags_ResizeX;
+        list_size.x = std::max( 268.f, space.x * 0.37f );
+        ImGui::SetNextWindowSizeConstraints( { 268, height }, { space.x - gap - 242, height } );
+    }
+
+    // Keep the title and draft in place while scrolling the list or resizing the preview.
+    ImGui::PushStyleVar( ImGuiStyleVar_ChildRounding, 0.f );
+    auto const id = stacked ? "Files above" : split ? "Files beside" : "Files only";
+    if( ImGui::BeginChild( id, list_size, flags,
+            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground |
+                ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse ) )
+    {
+        auto const width = ImGui::GetContentRegionAvail().x - ( split && !stacked ? 12.f : 0.f );
+        ImGui::PushStyleColor( ImGuiCol_TextLink, theme.accent );
+        draw_title( theme, width );
+        if( status_->clean() )
+            ImGui::TextColored( theme.accent, "Working tree clean" );
+        else
+        {
+            if( ImGui::BeginChild( "Changed paths", { width, stacked ? -6.f : 0.f },
+                    ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground ) )
+                draw_rows( theme );
+            ImGui::EndChild();
+        }
+        ImGui::PopStyleColor();
     }
     ImGui::EndChild();
-    ImGui::PopStyleVar();
-
-    float_t const remaining = stacked ? height - ImGui::GetItemRectSize().y - gap.y : height;
-    if( !stacked ) ImGui::SameLine();
-    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 10, 8 } );
-    if( ImGui::BeginChild( "File diff", { 0, remaining }, ImGuiChildFlags_Borders ) )
+    if( split )
     {
-        read_selection();
-        draw_diff( theme, pretty );
+        auto const edge = ImGui::GetItemRectMax();
+        auto const line = ImGui::GetColorU32( ImGuiCol_Border );
+        auto * draw = ImGui::GetWindowDrawList();
+        if( stacked )
+        {
+            draw->AddLine( { start.x, edge.y - 1 }, { edge.x, edge.y - 1 }, line );
+            ImGui::SetCursorScreenPos( { start.x, edge.y + gap } );
+        }
+        else
+        {
+            float_t const top = notice_.empty() && !status_->conflicted && !busy()
+                                    ? ImGui::GetWindowPos().y
+                                    : start.y;
+            draw->AddLine( { edge.x - 1, top }, { edge.x - 1, edge.y }, line );
+            ImGui::SameLine( 0, gap );
+        }
+
+        float_t const remaining = stacked ? start.y + height - edge.y - gap : height;
+        if( ImGui::BeginChild( "File diff", { 0, remaining } ) )
+        {
+            read_selection();
+            draw_diff( theme, pretty );
+            if( ImGui::IsWindowHovered( ImGuiHoveredFlags_ChildWindows ) &&
+                ImGui::IsMouseReleased( ImGuiMouseButton_Right ) )
+                ImGui::OpenPopup( "Diff options" );
+            if( ImGui::BeginPopup( "Diff options" ) )
+            {
+                draw_options( pretty );
+                ImGui::EndPopup();
+            }
+        }
+        ImGui::EndChild();
     }
-    ImGui::EndChild();
     ImGui::PopStyleVar();
+    ImGui::SetCursorScreenPos( { start.x, start.y + height } );
 }
 
 void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
 {
     auto & message = drafts_[ root_ ];
-    ImGui::Separator();
-    draw_selection( theme );
+    auto const origin = ImGui::GetCursorScreenPos();
+    auto const available = ImGui::GetContentRegionAvail().x;
+    ImGui::GetWindowDrawList()->AddLine(
+        origin, { origin.x + available, origin.y }, ImGui::GetColorU32( ImGuiCol_Border ) );
+    ImGui::SetCursorScreenPos( { origin.x + 3.f, origin.y + 14.f } );
+    ImGui::PushFont( theme.fonts.strong(), 19.f );
+    ImGui::TextUnformatted( "Commit message" );
 
     // Working tree checks take priority. Staged checks only control Unstage.
     bool_t const stage = !worktree_.marked.empty();
@@ -538,24 +551,37 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
     constexpr float_t gap = 2.f;
     constexpr float_t arrow_width = 32.f;
     constexpr float_t height = message_height;
-    auto const & style = ImGui::GetStyle();
-    ImGui::PushFont( theme.fonts.strong(), 0.f );
-    float_t const button_width =
-        std::max( ImGui::CalcTextSize( "Commit (00)" ).x, ImGui::CalcTextSize( label.c_str() ).x ) +
-        2.f * style.FramePadding.x;
+    bool_t const menu = !staged_.marked.empty();
+    float_t const action_width = std::max( available < 390.f ? 112.f : 152.f,
+        ImGui::CalcTextSize( label.c_str() ).x + ( available < 390.f ? 16.f : 34.f ) +
+            ( menu ? arrow_width + gap : 0.f ) );
+    float_t const button_width = action_width - ( menu ? arrow_width + gap : 0.f );
     ImGui::PopFont();
-    float_t const width = std::max( 80.f,
-        ImGui::GetContentRegionAvail().x - style.ItemSpacing.x - button_width - gap - arrow_width );
+
+    float_t const spacing = available < 390.f ? 8.f : 16.f;
+    float_t const width = available - spacing - action_width;
+    bool_t const stacked = width < 76.f;
     ImGui::PushID( &message );
-    ImGui::InputTextMultiline( "##message", message.data(), message.size(), { width, height } );
+    ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.f );
+    // Center a short subject while leaving room for two lines in a longer draft.
+    ImGui::PushFont( theme.fonts.body(), 18.f );
+    bool_t const multiline =
+        std::string_view( message.data() ).find( '\n' ) != std::string_view::npos;
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 12, multiline ? 6.f : 15.f } );
+    ImGui::PushStyleColor( ImGuiCol_FrameBg, ImGui::GetStyleColorVec4( ImGuiCol_ChildBg ) );
+    ImGui::InputTextMultiline(
+        "##message", message.data(), message.size(), { stacked ? available : width, height } );
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar( 2 );
+    ImGui::PopFont();
     ImGui::PopID();
-    ImGui::SameLine();
+    if( !stacked ) ImGui::SameLine( 0, spacing );
 
     // A fast refresh between clicks on Stage must not turn a double-click into a commit.
     bool_t const allow_commit = ImGui::GetMouseClickedCount( ImGuiMouseButton_Left ) <= 1 &&
                                 orbit::core::can_commit( *status_, message.data() );
     theme.push_action( stage );
-    ImGui::PushFont( theme.fonts.strong(), 0.f );
+    ImGui::PushFont( theme.fonts.strong(), 19.f );
     ImGui::BeginDisabled( !stage && !allow_commit );
     if( ImGui::Button( label.c_str(), { button_width, height } ) )
         start( stage ? action::stage : action::commit );
@@ -565,9 +591,9 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
     ImGui::SetItemTooltip( stage ? "Stage checked working tree files"
                                  : "Commit all staged changes, including unchecked files" );
 
+    if( !menu ) return;
     ImGui::SameLine( 0, gap );
     theme.push_action( stage );
-    ImGui::BeginDisabled( staged_.marked.empty() );
     if( ImGui::Button( "##index_menu", { arrow_width, height } ) )
         ImGui::OpenPopup( "Index actions" );
     auto const min = ImGui::GetItemRectMin();
@@ -575,10 +601,8 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
     float_t const y = min.y + height * 0.5f;
     ImGui::GetWindowDrawList()->AddTriangleFilled(
         { x - 5, y - 3 }, { x + 5, y - 3 }, { x, y + 3 }, ImGui::GetColorU32( ImGuiCol_Text ) );
-    ImGui::EndDisabled();
     orbit::theme::pop_action();
-    ImGui::SetItemTooltip( staged_.marked.empty() ? "Check files under Staged to unstage them"
-                                                  : "Unstage selected files" );
+    ImGui::SetItemTooltip( "Unstage selected files" );
 
     if( ImGui::BeginPopup( "Index actions" ) )
     {
@@ -593,7 +617,9 @@ void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme, bool_ref_t pret
 {
     if( selected_path_.empty() )
     {
+        ImGui::PushFont( theme.fonts.strong(), 24.f );
         ImGui::TextUnformatted( "File diff" );
+        ImGui::PopFont();
         ImGui::PushStyleColor( ImGuiCol_Text, ImGui::GetStyleColorVec4( ImGuiCol_TextDisabled ) );
         ImGui::TextWrapped( "Select a file to review its changes." );
         ImGui::PopStyleColor();
@@ -613,8 +639,8 @@ void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme, bool_ref_t pret
         return;
     }
 
-    preview_.draw_patch( theme, pretty, "Patch", selected_path_.c_str(),
-        change_color( theme, selected_kind_ ), change_label( selected_kind_ ) );
+    preview_.draw_patch( theme, pretty, "Patch", selected_path_.c_str(), theme.accent,
+        change_label( selected_kind_ ) );
 }
 
 bool_t orbit::changes_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty )

@@ -18,6 +18,30 @@ bool_t fixed_width( ImFont * const font )
     return std::abs( narrow - wide ) < .1f;
 }
 
+void_t check_labels( ImFont * const font )
+{
+    ImGui::PushFont( font, 20.f );
+    motor::string_t const name = "feature/##-lange-\xc3\xa4nderung";
+    auto const width = ImGui::CalcTextSize( name.c_str() ).x;
+    if( orbit::fit_name( name, width ) != name )
+        throw std::runtime_error( "Exact fit was shortened" );
+    for( float_t space = 0.f; space < width; space += 1.f )
+    {
+        auto const label = orbit::fit_name( name, space );
+        if( ImGui::CalcTextSize( label.c_str() ).x > space )
+            throw std::runtime_error( "Oversized label" );
+        if( label.empty() ) continue;
+        auto const marker = font->IsGlyphInFont( 0x2026 ) ? "\xe2\x80\xa6" : "...";
+        if( !label.starts_with( marker ) ) throw std::runtime_error( "Missing ellipsis" );
+        auto const suffix = label.substr( std::char_traits< char_t >::length( marker ) );
+        if( !name.ends_with( suffix ) || ( !suffix.empty() && ( suffix.front() & 0xc0 ) == 0x80 ) )
+            throw std::runtime_error( "Invalid UTF-8 suffix" );
+    }
+    if( !orbit::fit_name( name, width - 1.f ).ends_with( "nderung" ) )
+        throw std::runtime_error( "Lost the end of a long name" );
+    ImGui::PopFont();
+}
+
 void_t check( orbit::typography_ref_t fonts )
 {
     auto const count = ImGui::GetIO().Fonts->Fonts.Size;
@@ -26,6 +50,7 @@ void_t check( orbit::typography_ref_t fonts )
              orbit::typography_mode::modern } )
     {
         fonts.mode = preset;
+        check_labels( fonts.body() );
         bool_t const classic =
             preset == orbit::typography_mode::classic || !fonts.supports_modern();
         if( !code || !fixed_width( code ) || fonts.code() != code )
