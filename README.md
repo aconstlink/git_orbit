@@ -21,6 +21,11 @@ place when you switch views within a checkout.
 | History | Ctrl+2 | Follow the commit graph and select a row or node to see the committed diff. |
 | Files | Ctrl+3 | Expand folders and select a file to read its current working copy, including local edits. The tree includes tracked files and untracked files that Git does not ignore. |
 
+When **Changes** has no staged, unstaged or untracked files, GitOrbit shows
+**History** automatically, including after a commit clears the last change.
+You can still open **Changes** with **Ctrl+1**. Choosing **Files** or
+**History** explicitly keeps that view when switching repositories.
+
 History shows up to 1 MiB per patch. Files previews regular text files up to
 1 MiB. Binary files, links and submodule folders have no text preview.
 Choose **Refresh** from the active repository menu to pick up external changes.
@@ -46,7 +51,8 @@ up to 100 older commits while keeping the current patch and scroll position.
 ## Switch between a repository and its submodules
 
 Click the active repository name above Changes, History or Files. Choose an
-initialized submodule or one of its parents to open **Changes** there.
+initialized submodule or one of its parents to see its **Changes** or, for a
+clean checkout, its **History**.
 Each level lists its direct submodules by path. Discovery reads the local
 Git index and leaves missing checkouts alone.
 

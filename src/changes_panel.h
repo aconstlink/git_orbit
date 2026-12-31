@@ -27,6 +27,11 @@ class changes_panel
     {
         return bool_t( status_ );
     }
+    bool_t can_skip() const noexcept
+    {
+        // A failed operation may still need attention even if no files remain.
+        return status_ && status_->clean() && ( !failed_ || notice_.empty() );
+    }
     bool_t busy() const noexcept
     {
         return pending_.valid();

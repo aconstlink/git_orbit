@@ -236,6 +236,7 @@ void_t orbit::workspace::refresh()
 
 void_t orbit::workspace::select_repository( orbit::core::repository_in_t repo )
 {
+    keep_changes_open_ = false;
     checkout_.select( repo );
     load_checkout();
 }
@@ -259,6 +260,15 @@ void_t orbit::workspace::navigate( orbit::local_view const next )
     view_ = next;
 }
 
+orbit::local_view orbit::workspace::visible_view() const noexcept
+{
+    // Keep the requested view separate from the automatic one. A clean
+    // checkout must not make History the default for the next dirty checkout.
+    if( view_ == orbit::local_view::changes && !keep_changes_open_ && changes_.can_skip() )
+        return orbit::local_view::history;
+    return view_;
+}
+
 void_t orbit::workspace::draw_navigation()
 {
     bool_t const locked = changes_.busy() || push_.busy();
@@ -271,7 +281,7 @@ void_t orbit::workspace::draw_navigation()
         auto const button = [ this, locked ]( orbit::local_view const view, char_cptr_t const id,
                                 char_cptr_t const hint, ImGuiKey const key )
         {
-            bool_t const selected = view == view_ && !push_.active();
+            bool_t const selected = view == visible_view() && !push_.active();
             ImGui::PushStyleColor( ImGuiCol_Button,
                 selected ? ImGui::GetStyleColorVec4( ImGuiCol_Header ) : ImVec4( 0, 0, 0, 0 ) );
             ImGui::PushStyleColor(
@@ -283,6 +293,9 @@ void_t orbit::workspace::draw_navigation()
                 ( clicked || ImGui::Shortcut( ImGuiMod_Ctrl | key, ImGuiInputFlags_RouteGlobal ) ) )
             {
                 navigate( view );
+                // An explicit choice also wins while the status read is in flight.
+                keep_changes_open_ = view == orbit::local_view::changes &&
+                                     ( !changes_.loaded() || changes_.can_skip() );
             }
 
             auto const p = ImGui::GetItemRectMin();
@@ -387,11 +400,12 @@ void_t orbit::workspace::draw_details()
 {
     auto const * repo = checkout_.current();
     if( !repo ) return;
+    auto const view = visible_view();
     if( push_.active() )
     {
-        auto const back = view_ == orbit::local_view::files     ? "Back to files"
-                          : view_ == orbit::local_view::history ? "Back to history"
-                                                                : "Back to changes";
+        auto const back = view == orbit::local_view::files     ? "Back to files"
+                          : view == orbit::local_view::history ? "Back to history"
+                                                               : "Back to changes";
         if( push_.draw( theme_, back ) )
         {
             changes_.select( repo->path );
@@ -400,7 +414,7 @@ void_t orbit::workspace::draw_details()
         return;
     }
 
-    switch( view_ )
+    switch( view )
     {
     case orbit::local_view::repositories:
         break;
@@ -431,7 +445,7 @@ void_t orbit::workspace::draw_local()
     ImGui::SameLine();
     // Each view gets the entire remaining area and its own scroll position.
     bool_t const compact = ImGui::GetContentRegionAvail().x < 340.f;
-    ImGui::PushID( int_t( view_ ) );
+    ImGui::PushID( int_t( visible_view() ) );
     if( compact ) ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 8, 10 } );
     if( ImGui::BeginChild( "Selection", {}, ImGuiChildFlags_AlwaysUseWindowPadding ) )
     {
@@ -509,6 +523,7 @@ void_t orbit::workspace::draw()
                     std::ranges::find( repos, repo->path, &orbit::core::repository_t::path );
                 if( row != repos.end() ) *row = *repo;
             }
+            if( !result->clean() ) keep_changes_open_ = false;
             changes_.update( std::move( *result ) );
         }
     }
@@ -570,6 +585,7 @@ void_t orbit::workspace::draw()
             ImGui::EndDisabled();
             if( action == orbit::checkout_switcher::action::switched )
             {
+                keep_changes_open_ = false;
                 navigate( orbit::local_view::changes );
                 load_checkout();
             }

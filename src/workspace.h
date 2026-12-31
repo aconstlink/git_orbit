@@ -45,6 +45,7 @@ class workspace
     void_t select_repository( orbit::core::repository_in_t repo );
     void_t load_checkout();
     void_t navigate( orbit::local_view const next );
+    orbit::local_view visible_view() const noexcept;
     void_t draw_local();
     void_t draw_navigation();
     void_t draw_list();
@@ -59,6 +60,7 @@ class workspace
         std::make_unique< orbit::console_panel_t >();
     orbit::local_view view_ = orbit::local_view::changes;
     orbit::local_view last_detail_ = orbit::local_view::changes;
+    bool_t keep_changes_open_ = false;
     orbit::changes_panel_t changes_;
     orbit::history_panel_t history_;
     orbit::files_panel_t files_;
