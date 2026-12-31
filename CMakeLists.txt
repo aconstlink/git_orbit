@@ -25,6 +25,7 @@ if( GIT_ORBIT_BUILD_APP )
         src/checkout_switcher.cpp src/checkout_switcher.h
         src/changes_panel.cpp src/changes_panel.h
         src/history_panel.cpp src/history_panel.h
+        src/history_graph.cpp src/history_graph.h
         src/files_panel.cpp src/files_panel.h
         src/panel_reader.hpp
         src/text_preview.cpp src/text_preview.h
@@ -89,6 +90,10 @@ if( BUILD_TESTING )
     add_executable( orbit_history_tests tests/history_test.cpp )
     target_link_libraries( orbit_history_tests PRIVATE orbit::core )
     add_test( NAME git_history COMMAND orbit_history_tests )
+
+    add_executable( orbit_graph_tests tests/graph_layout_test.cpp )
+    target_link_libraries( orbit_graph_tests PRIVATE orbit::core )
+    add_test( NAME graph_layout COMMAND orbit_graph_tests )
 
     add_executable( orbit_files_tests tests/files_test.cpp )
     target_link_libraries( orbit_files_tests PRIVATE orbit::core )

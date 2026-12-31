@@ -3,7 +3,7 @@
 #include <panel_reader.hpp>
 #include <patch_preview.h>
 
-#include <orbit/core/history.h>
+#include <orbit/core/graph_layout.h>
 
 #include <optional>
 
@@ -21,15 +21,27 @@ class history_panel
 
   private:
 
+    struct snapshot : orbit::core::history_t
+    {
+        orbit::core::graph_layout_t graph;
+        std::optional< std::size_t > head;
+    };
+
+    void_t request_history( std::size_t const limit );
+    void_t update_history();
     void_t read_patch( motor::string_in_t id );
+    void_t draw_controls( orbit::theme_in_t theme );
     void_t draw_list( orbit::theme_in_t theme );
     void_t draw_patch( orbit::theme_in_t theme, bool_ref_t pretty );
 
     orbit::core::path_t root_;
-    orbit::panel_reader< orbit::core::history_t > log_reader_;
+    orbit::panel_reader< snapshot > log_reader_;
     orbit::panel_reader< orbit::patch_preview_t > patch_reader_;
-    std::optional< orbit::core::history_t > history_;
+    std::optional< snapshot > history_;
+    orbit::core::history_scope scope_ = orbit::core::history_scope::all_branches;
+    motor::string_t load_error_;
     motor::string_t selected_;
+    std::optional< std::size_t > reveal_;
     orbit::patch_preview_t preview_;
 };
 motor_typedef( history_panel );

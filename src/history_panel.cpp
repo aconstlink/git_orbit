@@ -1,5 +1,7 @@
 #include <history_panel.h>
 
+#include <history_graph.h>
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -8,11 +10,12 @@
 namespace
 {
 using namespace motor::core::types;
-constexpr std::size_t subject_limit = 1024;
+constexpr std::size_t page_size = 100;
 } // namespace
 
 void_t orbit::history_panel::select( orbit::core::path_in_t root )
 {
+    if( root_ != root ) scope_ = orbit::core::history_scope::all_branches;
     root_ = root;
     refresh();
 }
@@ -22,8 +25,64 @@ void_t orbit::history_panel::refresh()
     log_reader_.cancel();
     patch_reader_.cancel();
     history_.reset();
+    reveal_.reset();
+    load_error_.clear();
     selected_.clear();
     preview_ = {};
+}
+
+void_t orbit::history_panel::request_history( std::size_t const limit )
+{
+    load_error_.clear();
+    log_reader_.request( [ root = root_, scope = scope_, limit ]( std::stop_token const & stop )
+    {
+        snapshot result{ orbit::core::read_history( root, stop, scope, limit ), {}, {} };
+        if( result.error.empty() && !stop.stop_requested() )
+        {
+            result.graph = orbit::core::layout_history( result, stop );
+            auto const head =
+                std::ranges::find( result.entries, true, &orbit::core::history_entry_t::head );
+            if( head != result.entries.end() )
+                result.head = std::size_t( head - result.entries.begin() );
+        }
+        return result;
+    } );
+}
+
+void_t orbit::history_panel::update_history()
+{
+    auto next = log_reader_.take();
+    if( !next )
+    {
+        if( !history_ && !log_reader_.busy() ) request_history( page_size );
+        return;
+    }
+
+    // Keep the existing graph and patch usable if loading more fails.
+    bool_t const extending = history_.has_value();
+    if( extending && !next->error.empty() )
+    {
+        load_error_ = std::move( next->error );
+        return;
+    }
+    history_ = std::move( next );
+    auto const & entries = history_->entries;
+    if( entries.empty() )
+    {
+        patch_reader_.cancel();
+        selected_.clear();
+        preview_ = {};
+        return;
+    }
+
+    auto const match = std::ranges::find( entries, selected_, &orbit::core::history_entry_t::id );
+    if( match == entries.end() )
+    {
+        reveal_ = history_->head.value_or( 0 );
+        read_patch( entries[ *reveal_ ].id );
+    }
+    else if( !extending )
+        reveal_ = std::size_t( match - entries.begin() );
 }
 
 void_t orbit::history_panel::read_patch( motor::string_in_t id )
@@ -48,51 +107,114 @@ void_t orbit::history_panel::read_patch( motor::string_in_t id )
     } );
 }
 
+void_t orbit::history_panel::draw_controls( orbit::theme_in_t theme )
+{
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 7, 3 } );
+    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 6, 6 } );
+    auto const width = ImGui::GetContentRegionAvail().x;
+    auto const right = ImGui::GetCursorPosX() + width;
+    bool_t const more = history_ && history_->has_more;
+    bool_t const small = width < ( more ? 340.f : 230.f );
+    bool_t const all = scope_ == orbit::core::history_scope::all_branches;
+    char_cptr_t const label =
+        all ? ( small ? "All" : "All branches" ) : ( small ? "Current" : "Current branch" );
+    ImGui::SetNextItemWidth( ImGui::CalcTextSize( small ? "Current" : "Current branch" ).x +
+                             ImGui::GetFrameHeight() + 14.f );
+    if( ImGui::BeginCombo( "##history-scope", label ) )
+    {
+        for( auto const scope : { orbit::core::history_scope::all_branches,
+                 orbit::core::history_scope::current_branch } )
+        {
+            bool_t const active = scope == scope_;
+            if( ImGui::Selectable( scope == orbit::core::history_scope::all_branches
+                                       ? "All branches"
+                                       : "Current branch",
+                    active ) &&
+                !active )
+            {
+                scope_ = scope;
+                history_.reset();
+                reveal_.reset();
+                request_history( page_size );
+            }
+            if( active ) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+
+    if( history_ && history_->head )
+    {
+        ImGui::SameLine();
+        if( ImGui::Button( "HEAD" ) )
+        {
+            reveal_ = history_->head;
+            auto const & id = history_->entries[ *reveal_ ].id;
+            if( id != selected_ ) read_patch( id );
+        }
+        ImGui::SetItemTooltip( "Jump to the checked-out commit" );
+    }
+    if( history_ && history_->has_more )
+    {
+        char_cptr_t const button = small ? "More" : "Load more";
+        auto const button_width = ImGui::CalcTextSize( button ).x + 14.f;
+        ImGui::SameLine();
+        ImGui::SetCursorPosX( std::max( ImGui::GetCursorPosX(), right - button_width ) );
+        ImGui::BeginDisabled( log_reader_.busy() );
+        if( ImGui::Button( button ) ) request_history( history_->entries.size() + page_size );
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip( "Load the next %zu commits", page_size );
+    }
+    ImGui::PopStyleVar( 2 );
+    if( !load_error_.empty() ) ImGui::TextColored( theme.warning, "%s", load_error_.c_str() );
+}
+
 void_t orbit::history_panel::draw_list( orbit::theme_in_t theme )
 {
     auto const & entries = history_->entries;
-    auto const line = ImGui::GetTextLineHeight();
-    auto const row = 2.f * line + 4.f;
-    auto const stride = row + ImGui::GetStyle().ItemSpacing.y;
+    auto const space = ImGui::GetContentRegionAvail();
+    auto const stride = 2.f * ImGui::GetTextLineHeight() + 14.f;
+    auto const minimum = stride + 10.f;
+    auto const maximum = std::max( minimum, space.y - 135.f );
     auto const height = std::clamp(
-        ImGui::GetContentRegionAvail().y * 0.43f, stride, stride * float_t( entries.size() ) );
-
-    if( ImGui::BeginChild( "##history-list", { 0, height } ) )
+        std::min( space.y * .50f, stride * float_t( entries.size() ) + 10.f ), minimum, maximum );
+    ImGui::SetNextWindowSizeConstraints( { space.x, minimum }, { space.x, maximum } );
+    ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, { 4, 4 } );
+    if( ImGui::BeginChild( "##history-list", { 0, height },
+            ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeY,
+            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_HorizontalScrollbar ) )
     {
+        ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 0, 0 } );
+        orbit::history_graph_t const graph( history_->graph.tracks.size(), stride );
+        auto const width = std::max( graph.width + 156.f, ImGui::GetContentRegionAvail().x );
+        if( reveal_ )
+        {
+            ImGui::SetScrollY( std::max(
+                0.f, ( float_t( *reveal_ ) + .5f ) * stride - ImGui::GetWindowHeight() * .5f ) );
+            ImGui::SetScrollX( 0.f );
+            reveal_.reset();
+        }
         ImGuiListClipper clipper;
-        clipper.Begin( int_t( entries.size() ) );
+        clipper.Begin( int_t( entries.size() ), stride );
         while( clipper.Step() )
         {
             for( int_t i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i )
             {
                 auto const & entry = entries[ i ];
-                auto const pos = ImGui::GetCursorScreenPos();
                 bool_t const selected = selected_ == entry.id;
-                ImGui::PushID( i );
+                ImGui::PushID( entry.id.c_str() );
                 if( ImGui::Selectable( "##history-commit", selected,
-                        ImGuiSelectableFlags_SelectOnNav, { 0, row } ) &&
+                        ImGuiSelectableFlags_SelectOnNav, { width, stride } ) &&
                     !selected )
                     read_patch( entry.id );
-
-                // Render literal subjects, including ImGui's ## and ### sequences.
-                auto const subject = entry.subject.empty() ? "(no subject)" : entry.subject.c_str();
-                auto const details = entry.id.substr( 0, 8 ) + "   " + entry.date + "   " +
-                                     entry.author.substr( 0, 256 );
-                auto * const draw = ImGui::GetWindowDrawList();
-                draw->AddText( { pos.x + 6.f, pos.y }, ImGui::GetColorU32( ImGuiCol_Text ), subject,
-                    entry.subject.empty()
-                        ? nullptr
-                        : subject + std::min( entry.subject.size(), subject_limit ) );
-                draw->AddText( { pos.x + 6.f, pos.y + line + 4.f },
-                    ImGui::GetColorU32( selected ? theme.accent : theme.muted ), details.c_str() );
-                if( ImGui::IsItemHovered( ImGuiHoveredFlags_DelayNormal ) )
-                    ImGui::SetTooltip( "%.1024s\n%.256s   %s\n%s", subject, entry.author.c_str(),
-                        entry.date.c_str(), entry.id.c_str() );
+                graph.draw_row( theme, entry, width );
                 ImGui::PopID();
             }
         }
+        graph.draw_tracks( theme, *history_, history_->graph, selected_ );
+        ImGui::PopStyleVar();
     }
     ImGui::EndChild();
+    ImGui::PopStyleVar();
 }
 
 void_t orbit::history_panel::draw_patch( orbit::theme_in_t theme, bool_ref_t pretty )
@@ -112,32 +234,19 @@ void_t orbit::history_panel::draw_patch( orbit::theme_in_t theme, bool_ref_t pre
 void_t orbit::history_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty )
 {
     if( root_.empty() ) return;
+    update_history();
+    draw_controls( theme );
     if( !history_ )
-    {
-        history_ = log_reader_.take();
-        if( !history_ )
-        {
-            if( !log_reader_.busy() )
-                log_reader_.request( [ root = root_ ]( std::stop_token const & stop )
-                { return orbit::core::read_history( root, stop ); } );
-            ImGui::TextDisabled( "Reading commit history..." );
-            return;
-        }
-
-        if( !history_->entries.empty() )
-        {
-            read_patch( history_->entries.front().id );
-            ImGui::SetNextWindowScroll( { 0, 0 } );
-        }
-    }
-    if( !history_->error.empty() )
+        ImGui::TextDisabled( "Reading commit history..." );
+    else if( !history_->error.empty() )
         ImGui::TextColored( theme.warning, "%s", history_->error.c_str() );
     else if( history_->entries.empty() )
-        ImGui::TextDisabled( "No commits yet on this branch." );
+        ImGui::TextDisabled( scope_ == orbit::core::history_scope::current_branch
+                                 ? "No commits yet on this branch."
+                                 : "No commits yet." );
     else
     {
         draw_list( theme );
-        ImGui::Separator();
         draw_patch( theme, pretty );
     }
 }

@@ -23,6 +23,8 @@ set( sources
     changes.cpp
     history.h
     history.cpp
+    graph_layout.h
+    graph_layout.cpp
     files.h
     files.cpp
     submodules.h

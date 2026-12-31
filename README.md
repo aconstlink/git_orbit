@@ -18,12 +18,30 @@ place when you switch views within a checkout.
 | --- | --- | --- |
 | Repositories | Ctrl+0 | Scan a folder, filter the local list and choose a repository. |
 | Changes | Ctrl+1 | Review local changes, stage, unstage and commit. |
-| History | Ctrl+2 | Select one of the latest 100 commits reachable from HEAD to inspect its diff. Merge commits are compared with the first parent. |
+| History | Ctrl+2 | Follow the commit graph and select a row or node to see the committed diff. |
 | Files | Ctrl+3 | Expand folders and select a file to read its current working copy, including local edits. The tree includes tracked files and untracked files that Git does not ignore. |
 
 History shows up to 1 MiB per patch. Files previews regular text files up to
 1 MiB. Binary files, links and submodule folders have no text preview.
 Choose **Refresh** from the active repository menu to pick up external changes.
+
+## Explore the history graph
+
+Open **History** with **Ctrl+2**. The graph starts with 100 commits. **All
+branches** includes local branches, remote-tracking branches, tags and HEAD.
+It reads the local repository without fetching. Choose **Current branch** to
+follow only commits reachable from HEAD. A shared selection survives switching
+views. **HEAD** jumps back to the checked-out commit when it is loaded.
+
+Each row represents one commit. A filled node marks a regular commit and a
+hollow node marks a merge. The first parent continues in the same lane. The
+other lines trace additional parents. Local branch labels use teal, remote
+branches blue and tags gold. Hover a row for the full commit ID and refs.
+The diff below a merge compares it with its first parent.
+
+Click the graph or use the arrow keys in the list to select a commit. Drag
+the lower border of the list to resize it above the diff. **Load more** adds
+up to 100 older commits while keeping the current patch and scroll position.
 
 ## Switch between a repository and its submodules
 
@@ -179,8 +197,8 @@ Run these commands in PowerShell from the checkout root.
 ```powershell
 git submodule update --init --recursive
 cmake -S . -B build -A x64
-cmake --build build --config Release --target git_orbit orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_pretty_tests orbit_theme_tests orbit_color_tests --parallel 2
-ctest --test-dir build -C Release --output-on-failure -R "^(repository_scan|git_status|git_push|github_catalog|github_remotes|git_stage|git_history|git_files|git_submodules|console_commands|git_terminal|pretty_diff|theme_preference|theme_colors)$"
+cmake --build build --config Release --target git_orbit orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_graph_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_pretty_tests orbit_theme_tests orbit_color_tests --parallel 2
+ctest --test-dir build -C Release --output-on-failure -R "^(repository_scan|git_status|git_push|github_catalog|github_remotes|git_stage|git_history|graph_layout|git_files|git_submodules|console_commands|git_terminal|pretty_diff|theme_preference|theme_colors)$"
 .\build\bin\Release\gitOrbit.exe ..
 ```
 
@@ -213,7 +231,7 @@ The GitHub tests use sample responses and local Git fixtures without credentials
 
 ```powershell
 cmake -S . -B build-core -A x64 -DGIT_ORBIT_BUILD_APP=OFF
-cmake --build build-core --target orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_pretty_tests orbit_theme_tests --config Release
+cmake --build build-core --target orbit_tests orbit_status_tests orbit_push_tests orbit_github_tests orbit_remote_tests orbit_stage_tests orbit_history_tests orbit_graph_tests orbit_files_tests orbit_submodules_tests orbit_console_tests orbit_terminal_tests orbit_pretty_tests orbit_theme_tests --config Release
 ctest --test-dir build-core -C Release --output-on-failure
 ```
 
@@ -225,7 +243,8 @@ ctest --test-dir build-core -C Release --output-on-failure
 - [theme_preference.cpp](src/theme_preference.cpp) stores the per-user light or dark setting.
 - [checkout_switcher.cpp](src/checkout_switcher.cpp) switches between a checkout and its submodules.
 - [changes_panel.cpp](src/changes_panel.cpp) shows diffs, file actions and the commit editor.
-- [history_panel.cpp](src/history_panel.cpp) presents commits and the selected patch.
+- [history_panel.cpp](src/history_panel.cpp) loads history pages and the selected patch.
+- [history_graph.cpp](src/history_graph.cpp) draws visible commit nodes, connections and labels.
 - [files_panel.cpp](src/files_panel.cpp) presents the project tree and a read-only file preview.
 - [panel_reader.hpp](src/panel_reader.hpp) keeps only the newest pending preview request.
 - [text_preview.cpp](src/text_preview.cpp) draws visible lines of files and original patches.
@@ -245,13 +264,15 @@ ctest --test-dir build-core -C Release --output-on-failure
 - [submodules.cpp](lib/orbit/core/submodules.cpp) discovers initialized submodules from index entries.
 - [status.cpp](lib/orbit/core/status.cpp) reads NUL-delimited Git status records.
 - [changes.cpp](lib/orbit/core/changes.cpp) checks the reviewed index, reads diffs and runs stage, unstage and commit operations.
-- [history.cpp](lib/orbit/core/history.cpp) reads the commit log and patches.
+- [history.cpp](lib/orbit/core/history.cpp) reads ordered parents, local refs and commit patches.
+- [graph_layout.cpp](lib/orbit/core/graph_layout.cpp) assigns nodes and parent edges to graph lanes.
 - [files.cpp](lib/orbit/core/files.cpp) lists project paths and reads bounded working copies.
 - [push.cpp](lib/orbit/core/push.cpp) compares refs, checks the reviewed target and pushes one branch.
 - [status_loader.hpp](lib/orbit/core/status_loader.hpp) manages background requests and cancellation.
 - [git_status_test.cpp](tests/git_status_test.cpp) tests status, diffs, staging, commits and selection changes with disposable checkouts.
 - [git_stage_test.cpp](tests/git_stage_test.cpp) tests multi-file staging and stale selections.
-- [history_test.cpp](tests/history_test.cpp) tests empty branches, root commits, merges and patch limits.
+- [history_test.cpp](tests/history_test.cpp) compares history with Git and tests refs, paging and patch limits.
+- [graph_layout_test.cpp](tests/graph_layout_test.cpp) tests parent links, lane reuse and layout stability when loading more.
 - [files_test.cpp](tests/files_test.cpp) tests the project tree and working copy previews.
 - [submodules_test.cpp](tests/submodules_test.cpp) tests local submodule discovery, paths and detached HEAD.
 - [console_test.cpp](tests/console_test.cpp) checks argument parsing and secret filtering.
