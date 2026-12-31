@@ -15,6 +15,28 @@ game engine and ChatGPT.
 
 [User guide](docs/user-guide.md) · [Build and test](docs/development.md) · [Releases](https://github.com/aconstlink/git_orbit/releases)
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/history-3d-light.png">
+  <img src="docs/screenshots/history-3d-dark.png" alt="gitOrbit showing the 3D commit graph of the starfield demo alongside the diff for the merge of star-glow into main">
+</picture>
+
+<details>
+<summary>More screenshots of Changes, 2D History, Files and the Git console</summary>
+
+**Changes** — Review the staged edits to `camera.cpp` before committing four files.
+
+![Four staged files and six working tree changes beside a focused diff of the camera controls](docs/screenshots/changes.png)
+
+**2D History** — Follow the `star-glow` branch and inspect the shader change.
+
+![The selected commit in the light theme with its additions and deletions in stars.frag](docs/screenshots/history-2d.png)
+
+**Files and Console** — Browse `camera.h` with the recent Git history in view.
+
+![The repository tree and camera header above the output of git log in the built-in console](docs/screenshots/files-console.png)
+
+</details>
+
 ## Get started on Windows
 
 1. Install [Git for Windows](https://gitforwindows.org/) with Git on `PATH`
