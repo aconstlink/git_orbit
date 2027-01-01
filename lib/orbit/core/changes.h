@@ -41,6 +41,7 @@ ORBIT_CORE_API orbit::core::git_result_t set_staged( orbit::core::path_in_t root
 ORBIT_CORE_API bool_t can_commit(
     orbit::core::status_in_t reviewed, std::string_view const message );
 
-ORBIT_CORE_API orbit::core::git_result_t commit_index(
-    orbit::core::path_in_t root, orbit::core::status_in_t reviewed, motor::string_in_t message );
+ORBIT_CORE_API orbit::core::git_result_t commit_index( orbit::core::path_in_t root,
+    orbit::core::status_in_t reviewed, motor::string_in_t message,
+    bool_t const allow_detached = false );
 } // namespace orbit::core

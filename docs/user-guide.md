@@ -134,6 +134,25 @@ in the selected checkout. Hover over the label to see the full name.
    conflicts. gitOrbit checks the branch, HEAD and staged content again
    before committing. If they changed, review the updated list and retry.
 
+### Return to a branch
+
+Pinned submodules often open at a detached commit. Browsing and staging
+are available as usual. Click **Detached HEAD** beside the message or
+press **Commit (N)** to choose what happens next.
+
+- **Attach to branch** switches to a free local branch at this commit.
+  gitOrbit suggests the last branch seen in this checkout during the session.
+- **Create branch here** preserves the current commit under a new name.
+  Use this when the branch you had in mind points at a different commit.
+- **Open worktree** visits the checkout already using the selected branch.
+  Your draft, staged files and local edits stay with the original checkout.
+- **Commit detached** is available only after requesting a commit. It creates
+  a commit without advancing a branch. Create a branch here before switching
+  away to keep that commit reachable.
+
+Attaching or creating a branch returns you to Changes with the draft intact.
+Review the destination and press Commit again when ready.
+
 ### Select a range
 
 Click a file to set a starting point. Shift-click an unchecked file or

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <head_recovery.h>
 #include <panel_reader.hpp>
 #include <patch_preview.h>
 #include <theme.h>
@@ -41,6 +42,7 @@ class changes_panel
         return pending_.valid();
     }
 
+    orbit::core::repository_t take_worktree();
     void_t draw_options( bool_ref_t pretty );
     // Return true after a write so the workspace can reload status.
     bool_t draw( orbit::theme_in_t theme, bool_ref_t pretty );
@@ -51,6 +53,7 @@ class changes_panel
     {
         stage,
         unstage,
+        recover,
         commit
     };
 
@@ -60,7 +63,7 @@ class changes_panel
         std::size_t anchor = std::string_view::npos;
     };
 
-    void_t start( action const operation );
+    void_t start( action const operation, bool_t const allow_detached = false );
     bool_t finish();
     void_t invalidate_diff();
     void_t read_selection();
@@ -77,6 +80,9 @@ class changes_panel
     std::shared_ptr< orbit::core::status_t const > status_;
     motor::map< orbit::core::path_t, std::array< char_t, 8192 > > drafts_;
 
+    orbit::head_recovery_t recovery_;
+    motor::map< orbit::core::path_t, motor::string_t > last_branch_;
+    orbit::core::repository_t open_worktree_;
     action operation_ = action::stage;
     std::future< orbit::core::git_result_t > pending_;
     motor::string_t notice_;

@@ -1,4 +1,5 @@
 #include <orbit/core/branches.h>
+#include <orbit/core/changes.h>
 
 #include <chrono>
 #include <cstdlib>
@@ -185,6 +186,60 @@ void_t test_local( orbit::core::path_in_t local )
     commit( local, "Local work" );
 }
 
+void_t test_recovery( orbit::core::path_in_t root )
+{
+    auto const local = root / "recovery";
+    git( root, { "init", "--quiet", "--template=", "--initial-branch=main", "recovery" } );
+    git( local, { "config", "user.name", "gitOrbit Test" } );
+    git( local, { "config", "user.email", "fixture@example.invalid" } );
+    commit( local, "Base" );
+    git( local, { "switch", "--quiet", "--detach" } );
+
+    auto const file = local / "file.txt";
+    std::ofstream( file ) << "staged\n";
+    git( local, { "add", "--", "file.txt" } );
+    std::ofstream( file ) << "edited\n";
+    auto const reviewed = orbit::core::read_status( local );
+    check( reviewed.detached && reviewed.staged.size() == 1 && reviewed.unstaged.size() == 1 &&
+               orbit::core::commit_index( local, reviewed, "Unconfirmed" ).exit_code != 0,
+        "An ordinary commit must stop at detached HEAD" );
+
+    orbit::core::branch_request_t const attach{
+        orbit::core::branch_action::checkout, "refs/heads/main", {} };
+    apply( local, read( local ), attach, true );
+    auto const attached = orbit::core::read_status( local );
+    check(
+        !attached.detached && attached.branch == "main" && attached.head == reviewed.head &&
+            git( local, { "show", ":file.txt" } ) == "staged" &&
+            git( local, { "diff", "--", "file.txt" } ).find( "+edited" ) != motor::string_t::npos,
+        "Attaching at the same commit preserves the index and working copy" );
+
+    git( local, { "switch", "--quiet", "--detach" } );
+    auto const stale = orbit::core::read_status( local );
+    git( local, { "add", "--", "file.txt" } );
+    std::ofstream( file ) << "working\n";
+    check( orbit::core::commit_index( local, stale, "Stale", true ).exit_code != 0,
+        "Explicit detached consent does not authorize a changed index" );
+
+    auto const fresh = orbit::core::read_status( local );
+    check( fresh.head == reviewed.head && fresh.detached &&
+               orbit::core::commit_index( local, fresh, "Intentional", true ).exit_code == 0,
+        "Commit the reviewed index after explicit consent" );
+    auto const detached = read( local );
+    check( detached.detached && detached.head != reviewed.head &&
+               branch( detached, attach.ref ).oid == reviewed.head &&
+               git( local, { "show", "HEAD:file.txt" } ) == "edited",
+        "A detached commit must leave the original branch unchanged" );
+    apply( local, detached, attach, false );
+    apply( local, detached, { orbit::core::branch_action::create, {}, "saved" }, true );
+    auto const saved = orbit::core::read_status( local );
+    check(
+        saved.branch == "saved" && !saved.detached && saved.head == detached.head &&
+            saved.staged.empty() &&
+            git( local, { "diff", "--", "file.txt" } ).find( "+working" ) != motor::string_t::npos,
+        "Save the detached commit on a branch without losing the remaining edit" );
+}
+
 void_t test_remote( orbit::core::path_in_t root )
 {
     auto const local = root / "local checkout";
@@ -250,6 +305,7 @@ int_t main()
         test_inventory( root );
         test_local( root / "local checkout" );
         test_remote( root );
+        test_recovery( root );
     } catch( std::exception const & error )
     {
         std::cerr << error.what() << '\n';
