@@ -19,6 +19,11 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error -j 2
 
 The default build includes the desktop app and test executables. In Visual
 Studio, open the generated solution in `build` and start `git_orbit`.
+The **Tests** solution folder groups the test projects defined in
+[tests/CMakeLists.txt](../tests/CMakeLists.txt). Their executables go in
+`build/tests/Release/`. Run them through CTest or the Visual Studio debugger
+so they can find the shared DLLs in `build/bin/Release/`.
+
 Keep the executable and its DLLs together. The Windows build uses WinHTTP
 and resolves Git from absolute entries on the user's `PATH` at runtime.
 On other platforms the desktop target uses libcurl 7.61 or later with its
