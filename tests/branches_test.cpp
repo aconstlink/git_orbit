@@ -272,9 +272,14 @@ void_t test_remote( orbit::core::path_in_t root )
         "Preserve the same ref on another server" );
     git( local, { "config", "--unset-all", "remote.origin.pushurl" } );
 
-    // Advance the server without updating the local remote-tracking ref.
-    git( local, { "push", "--quiet", "../private-marker.git", "HEAD:refs/heads/team/topic" } );
-    check( git( local, { "rev-parse", topic } ) == tracking.head, "The local preview is stale" );
+    // Change the server from its own checkout. A push from the client can also
+    // update its tracking ref when Git associates the URL with a named remote.
+    git( remote, { "fetch", "--quiet", "../local checkout",
+                     "refs/heads/integration:refs/heads/team/topic" } );
+    check( reviewed.head != tracking.head &&
+               git( remote, { "rev-parse", "refs/heads/team/topic" } ) == reviewed.head &&
+               git( local, { "rev-parse", topic } ) == tracking.head,
+        "Only the server tip advances after review" );
     apply( local, reviewed, remove, false );
     check( git( remote, { "rev-parse", "refs/heads/team/topic" } ) == reviewed.head,
         "Do not remove an unreviewed server commit" );
