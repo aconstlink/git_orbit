@@ -1,4 +1,5 @@
 #include <changes_panel.h>
+#include <commit_destination.hpp>
 
 #include <imgui.h>
 
@@ -37,6 +38,31 @@ bool_t action_link( char_cptr_t const label, char_cptr_t const compact, float_t 
     bool_t const clicked = ImGui::TextLink( text );
     if( shorten ) ImGui::SetItemTooltip( "%s", label );
     return clicked;
+}
+
+// Give the destination priority over the editor title in a narrow checkout.
+void_t draw_commit_destination( orbit::theme_in_t theme, orbit::core::status_in_t status )
+{
+    auto const left = ImGui::GetCursorPosX();
+    auto const width = ImGui::GetContentRegionAvail().x;
+    auto const label = orbit::fit_commit_destination( status, width );
+    auto const offset = width - ImGui::CalcTextSize( label.c_str() ).x;
+    if( offset >= ImGui::CalcTextSize( "Commit message" ).x + 16.f )
+    {
+        ImGui::TextUnformatted( "Commit message" );
+        ImGui::SameLine();
+    }
+    ImGui::SetCursorPosX( left + std::max( 0.f, offset ) );
+    ImGui::TextColored( status.detached ? theme.warning : theme.muted, "%s", label.c_str() );
+    if( ImGui::BeginItemTooltip() )
+    {
+        ImGui::PushTextWrapPos( ImGui::GetFontSize() * 32.f );
+        ImGui::TextUnformatted( status.detached ? "Detached HEAD" : "Current branch" );
+        ImGui::TextUnformatted( status.detached ? status.head.c_str() : status.branch.c_str() );
+        if( status.detached ) ImGui::TextUnformatted( "A commit here will not advance a branch." );
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
 }
 
 // Keep the end of long paths visible. A filename can contain literal ImGui ID markers.
@@ -539,7 +565,7 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
         origin, { origin.x + available, origin.y }, ImGui::GetColorU32( ImGuiCol_Border ) );
     ImGui::SetCursorScreenPos( { origin.x + 3.f, origin.y + 14.f } );
     ImGui::PushFont( theme.fonts.strong(), 19.f );
-    ImGui::TextUnformatted( "Commit message" );
+    draw_commit_destination( theme, *status_ );
 
     // Working tree checks take priority. Staged checks only control Unstage.
     bool_t const stage = !worktree_.marked.empty();

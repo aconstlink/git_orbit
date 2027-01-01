@@ -35,7 +35,7 @@ if( GIT_ORBIT_BUILD_APP )
         src/theme_preference.cpp src/theme_preference.h src/preferences.hpp
         src/favorites.cpp src/favorites.h
         src/checkout_switcher.cpp src/checkout_switcher.h
-        src/changes_panel.cpp src/changes_panel.h
+        src/changes_panel.cpp src/changes_panel.h src/commit_destination.hpp
         src/history_panel.cpp src/history_panel.h
         src/history_graph.cpp src/history_graph.h
         src/history_scene.cpp src/history_scene.h

@@ -2,6 +2,15 @@
 
 [Windows build](#windows-build) · [Tests](#tests-without-the-desktop-app) · [Packaging](#package-a-windows-build) · [Releases](#release-a-version) · [Source map](#source-map)
 
+## Pull requests
+
+Start each change on a separate `feature/<issue>-<short-name>` branch.
+Open a pull request against `main`, link the issue and include the checks
+you ran. For dependent changes, target the prerequisite feature branch
+so each review shows only its own changes. CI runs on both target types.
+Merge dependencies first and check the remaining pull requests again
+against `main` before merging them.
+
 ## Windows build
 
 Install Git for Windows with `git.exe` on `PATH`, CMake 3.20 or newer and
