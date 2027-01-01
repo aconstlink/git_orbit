@@ -1,5 +1,6 @@
 #pragma once
 
+#include <branches_panel.h>
 #include <changes_panel.h>
 #include <checkout_switcher.h>
 #include <console_panel.h>
@@ -25,6 +26,7 @@ enum class local_view
     repositories,
     changes,
     history,
+    branches,
     files
 };
 
@@ -44,7 +46,7 @@ class workspace
 
     bool_t busy() const noexcept
     {
-        return changes_.busy() || push_.busy() || history_.busy();
+        return changes_.busy() || push_.busy() || history_.busy() || branches_.busy();
     }
 
     void_t refresh();
@@ -77,6 +79,7 @@ class workspace
     bool_t keep_changes_open_ = false;
     orbit::changes_panel_t changes_;
     orbit::history_panel_t history_;
+    orbit::branches_panel_t branches_;
     orbit::files_panel_t files_;
     orbit::push_panel_t push_;
 

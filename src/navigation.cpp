@@ -21,6 +21,7 @@ constexpr navigation_entry views[] = {
     { orbit::local_view::repositories, "Repositories", "Ctrl+0", ImGuiKey_0 },
     { orbit::local_view::changes, "Changes", "Ctrl+1", ImGuiKey_1 },
     { orbit::local_view::history, "History", "Ctrl+2", ImGuiKey_2 },
+    { orbit::local_view::branches, "Branches", "Ctrl+4", ImGuiKey_4 },
     { orbit::local_view::files, "Files", "Ctrl+3", ImGuiKey_3 } };
 
 // Simple geometry keeps both icons independent of the current font.
@@ -130,6 +131,14 @@ void_t draw_view_icon( orbit::local_view const view, ImVec2 const center, ImU32 
         draw->PathLineTo( center );
         draw->PathLineTo( point( 4, 3 ) );
         draw->PathStroke( color, stroke );
+        break;
+    case orbit::local_view::branches:
+        draw->AddLine( point( -6, -5 ), point( -6, 5 ), color, stroke );
+        draw->AddBezierCubic(
+            point( -6, 5 ), point( -6, -1 ), point( 6, 4 ), point( 6, -3 ), color, stroke );
+        draw->AddCircle( point( -6, -8 ), 2.6f, color, 16, stroke );
+        draw->AddCircle( point( -6, 8 ), 2.6f, color, 16, stroke );
+        draw->AddCircle( point( 6, -6 ), 2.6f, color, 16, stroke );
         break;
     case orbit::local_view::files:
         draw->PathLineTo( point( -10, 8 ) );
@@ -478,7 +487,7 @@ bool_t orbit::workspace::draw_navigation( float_t const width )
         auto const p = ImGui::GetWindowPos();
         auto * draw = ImGui::GetWindowDrawList();
         float_t const height = ImGui::GetWindowHeight();
-        float_t const row = std::clamp( std::floor( ( height - 70.f ) / 6.f ), 30.f, 40.f );
+        float_t const row = std::clamp( std::floor( ( height - 70.f ) / 7.f ), 30.f, 40.f );
         auto const line = ImGui::GetColorU32( ImGuiCol_Border );
         draw->AddLine( { p.x + width - 1, p.y }, { p.x + width - 1, p.y + height }, line );
 

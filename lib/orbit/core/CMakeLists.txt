@@ -18,6 +18,8 @@ set( sources
     github_device.cpp
     github_remotes.h
     github_remotes.cpp
+    branches.h
+    branches.cpp
     pull.h
     pull.cpp
     push.h

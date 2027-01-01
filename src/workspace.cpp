@@ -121,6 +121,7 @@ void_t orbit::workspace::load_checkout( bool_t const after_pull )
     changes_.select( root );
     history_.select( root );
     files_.select( root );
+    branches_.select( root );
     loader_->request( root );
 }
 
@@ -130,6 +131,7 @@ void_t orbit::workspace::navigate( orbit::local_view const next )
     if( push_.active() ) push_.close();
     if( view_ != orbit::local_view::repositories ) last_detail_ = view_;
     show_github_ = false;
+    if( next == orbit::local_view::branches ) branches_.refresh();
     view_ = next;
 }
 
@@ -249,11 +251,13 @@ void_t orbit::workspace::draw_details( orbit::scene_renderer_in_t render )
     auto const view = visible_view();
     if( push_.active() )
     {
-        auto const back = view == orbit::local_view::files     ? "Back to files"
+        auto const back = view == orbit::local_view::branches  ? "Back to branches"
+                          : view == orbit::local_view::files   ? "Back to files"
                           : view == orbit::local_view::history ? "Back to history"
                                                                : "Back to changes";
         if( push_.draw( theme_, back ) )
         {
+            branches_.refresh();
             changes_.select( repo->path );
             loader_->request( repo->path );
         }
@@ -266,6 +270,13 @@ void_t orbit::workspace::draw_details( orbit::scene_renderer_in_t render )
         break;
     case orbit::local_view::history:
         history_.draw( theme_, pretty_diff_, changes_.status(), render );
+        break;
+    case orbit::local_view::branches:
+        if( branches_.draw( theme_ ) )
+        {
+            github_->invalidate_local();
+            load_checkout();
+        }
         break;
     case orbit::local_view::files:
         files_.draw( theme_ );
