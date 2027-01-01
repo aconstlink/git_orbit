@@ -190,29 +190,10 @@ bool_t icon_button( char_cptr_t const id )
     return clicked;
 }
 
-// The pinned Motor backend reports Ctrl as a physical key only. It also
-// reverses letter and digit key codes, but emits the original character.
-// Consume only the matching shortcut so it cannot enter a draft or filter.
 bool_t ctrl_shortcut( ImGuiKey const key )
 {
-    bool_t const blocked = ImGui::IsPopupOpen( nullptr, ImGuiPopupFlags_AnyPopup );
-    if( !blocked && ImGui::Shortcut( ImGuiMod_Ctrl | key, ImGuiInputFlags_RouteGlobal ) )
-        return true;
-
-    auto & io = ImGui::GetIO();
-    if( io.KeyMods != ImGuiMod_None ||
-        !( ImGui::IsKeyDown( ImGuiKey_LeftCtrl ) || ImGui::IsKeyDown( ImGuiKey_RightCtrl ) ) ||
-        ImGui::IsKeyDown( ImGuiKey_LeftAlt ) || ImGui::IsKeyDown( ImGuiKey_RightAlt ) ||
-        ImGui::IsKeyDown( ImGuiKey_LeftShift ) || ImGui::IsKeyDown( ImGuiKey_RightShift ) )
-        return false;
-
-    auto const character =
-        ImWchar( key >= ImGuiKey_A ? 'a' + ( key - ImGuiKey_A ) : '0' + ( key - ImGuiKey_0 ) );
-    auto & input = io.InputQueueCharacters;
-    auto const match = std::find( input.begin(), input.end(), character );
-    if( match == input.end() ) return false;
-    input.erase( match );
-    return !blocked;
+    return !ImGui::IsPopupOpen( nullptr, ImGuiPopupFlags_AnyPopup ) &&
+           ImGui::Shortcut( ImGuiMod_Ctrl | key, ImGuiInputFlags_RouteGlobal );
 }
 
 bool_t sidebar_toggle( orbit::theme_in_t theme, bool_t const collapsed, bool_t const saved )

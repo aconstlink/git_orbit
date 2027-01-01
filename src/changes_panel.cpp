@@ -339,12 +339,9 @@ void_t orbit::changes_panel::draw_group( orbit::theme_in_t theme, bool_t const s
 
 void_t orbit::changes_panel::draw_rows( orbit::theme_in_t theme )
 {
-    // Motor reports the two sides separately, without always sending ImGuiMod_* events.
     auto const & io = ImGui::GetIO();
-    bool_t const shift = io.KeyShift || ImGui::IsKeyDown( ImGuiKey_LeftShift ) ||
-                         ImGui::IsKeyDown( ImGuiKey_RightShift );
-    bool_t const ctrl = io.KeyCtrl || ImGui::IsKeyDown( ImGuiKey_LeftCtrl ) ||
-                        ImGui::IsKeyDown( ImGuiKey_RightCtrl );
+    bool_t const shift = io.KeyShift;
+    bool_t const ctrl = io.KeyCtrl;
     auto const width = ImGui::GetContentRegionAvail().x;
     auto * draw = ImGui::GetWindowDrawList();
     constexpr float_t height = 32.f;
