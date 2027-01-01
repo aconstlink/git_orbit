@@ -130,21 +130,34 @@ std::optional< std::size_t > orbit::scene_view::draw( orbit::theme_in_t theme,
 {
     std::optional< std::size_t > choice;
     auto const & io = ImGui::GetIO();
-    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 7, 3 } );
-    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 6, 6 } );
+    auto const right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+    ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, { 10, 5 } );
+    ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, { 8, 8 } );
+    ImGui::PushStyleColor( ImGuiCol_Button, ImGui::GetStyleColorVec4( ImGuiCol_FrameBg ) );
     if( ImGui::Button( "Focus" ) ) focus( layout, selected );
     ImGui::SetItemTooltip( "Center the camera on the selected commit" );
     ImGui::SameLine();
     if( ImGui::Button( "Reset" ) ) invalidate( true );
     ImGui::SetItemTooltip( "Restore the camera around the selection" );
+    ImGui::PopStyleColor();
     ImGui::SameLine();
-    if( ImGui::GetContentRegionAvail().x > ImGui::CalcTextSize( "Drag to orbit" ).x + 30.f )
+    auto const hint = ImGui::CalcTextSize( "Drag to orbit" ).x;
+    if( ImGui::GetContentRegionAvail().x >= hint + 32.f )
     {
+        ImGui::SetCursorPosX( right - hint - 32.f );
         ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled( "Drag to orbit" );
+        ImGui::TextColored( theme.muted, "Drag to orbit" );
         ImGui::SameLine();
     }
-    ImGui::TextDisabled( "(?)" );
+    ImGui::SetCursorPosX( right - 24.f );
+    auto const p = ImGui::GetCursorScreenPos();
+    ImGui::Dummy( { 24.f, ImGui::GetFrameHeight() } );
+    auto * help = ImGui::GetWindowDrawList();
+    auto const color = ImGui::GetColorU32( ImGui::IsItemHovered() ? theme.accent : theme.muted );
+    auto const y = p.y + ImGui::GetFrameHeight() * .5f;
+    help->AddCircle( { p.x + 12.f, y }, 9.f, color, 24, 1.4f );
+    auto const size = ImGui::CalcTextSize( "?" );
+    help->AddText( { p.x + 12.f - size.x * .5f, y - size.y * .5f }, color, "?" );
     ImGui::SetItemTooltip(
         "Drag to orbit, right-drag to pan, scroll to zoom.\nClick a commit to select it, "
         "double-click to focus.\nUp and Down move through the history." );

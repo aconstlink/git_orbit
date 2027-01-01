@@ -179,10 +179,23 @@ void_t focus(
 {
     auto & rows = out.rows;
     std::size_t write = 0;
+    bool_t first_hunk = false;
     for( std::size_t i = 0; i < rows.size() && !stop.stop_requested(); )
     {
         auto const start = i;
         auto const kind = rows[ i ].kind;
+        // File headings already separate the first hunk, including after mode notes.
+        // Keep named headings and the dividers between disjoint hunks in the same file.
+        if( kind == orbit::pretty_kind::file ) first_hunk = true;
+        if( kind == orbit::pretty_kind::hunk && first_hunk )
+        {
+            first_hunk = false;
+            if( !rows[ i ].length )
+            {
+                ++i;
+                continue;
+            }
+        }
         if( kind == orbit::pretty_kind::context )
         {
             while( i < rows.size() && rows[ i ].kind == kind ) ++i;

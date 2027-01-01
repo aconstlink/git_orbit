@@ -52,61 +52,78 @@ void_t fit( ImVec2 const pos, float_t const width, ImU32 const ink, std::string_
     draw->AddText( { pos.x + size.x, pos.y }, ink, "..." );
 }
 
-float_t badge( ImVec2 const pos, float_t const room, ImVec4 const & color,
-    std::string_view const label, bool_t const active = false )
-{
-    auto const width =
-        std::min( room, ImGui::CalcTextSize( label.data(), label.data() + label.size() ).x + 14.f );
-    auto * draw = ImGui::GetWindowDrawList();
-    ImVec2 const top{ pos.x, pos.y - 2.f };
-    ImVec2 const bottom{ pos.x + width, pos.y + ImGui::GetTextLineHeight() + 2.f };
-    draw->AddRectFilled( top, bottom, tint( color, active ? .16f : .10f ), 5.f );
-    draw->AddRect( top, bottom, tint( color, active ? .72f : .34f ), 5.f );
-    fit( { pos.x + 7.f, pos.y }, width - 14.f, ImGui::GetColorU32( color ), label );
-    return width + 6.f;
-}
-
-float_t draw_refs( orbit::theme_in_t theme, orbit::core::history_entry_in_t entry, ImVec2 pos,
+// Reserve the right edge for one ref. Hovering the row reveals every decoration.
+float_t draw_ref( orbit::theme_in_t theme, orbit::core::history_entry_in_t entry, ImVec2 const pos,
     float_t const width )
 {
-    if( !entry.head && entry.refs.empty() ) return pos.x;
-    auto const end = pos.x + std::max( 0.f, width - std::clamp( width * .46f, 90.f, 240.f ) );
+    if( !entry.head && entry.refs.empty() ) return pos.x + width;
+
+    ImGui::PushFont( theme.fonts.strong(), 14.f );
+    auto color = theme.accent;
     auto remaining = entry.refs.size();
+    motor::string_t label = "HEAD";
     if( entry.head )
     {
-        auto const current =
-            std::ranges::find( entry.refs, true, &orbit::core::commit_ref_t::current );
-        motor::string_t label = "HEAD";
-        if( current != entry.refs.end() && end - pos.x > 94.f )
-        {
-            label += "  " + current->name;
-            --remaining;
-        }
-        pos.x += badge( pos, end - pos.x, theme.accent, label, true );
+        // The toolbar already names the active branch.
+        if( std::ranges::any_of( entry.refs, &orbit::core::commit_ref_t::current ) ) --remaining;
     }
-
-    for( auto const & ref : entry.refs )
+    else
     {
-        if( ref.current ) continue;
-        auto const room = end - pos.x;
-        if( room < 56.f ) break;
-        bool_t const tag = ref.kind == orbit::core::ref_kind::tag;
-        auto const color = tag                                         ? theme.warning
-                           : ref.kind == orbit::core::ref_kind::remote ? theme.info
-                                                                       : theme.accent;
-        auto const label = tag ? "tag " + ref.name : ref.name;
-        auto const natural = ImGui::CalcTextSize( label.c_str() ).x + 14.f;
-        if( natural > room && ( entry.head || remaining < entry.refs.size() ) ) break;
-        pos.x += badge( pos, room, color, label );
+        auto const & ref = entry.refs.front();
+        if( ref.kind == orbit::core::ref_kind::tag ) color = theme.warning;
+        if( ref.kind == orbit::core::ref_kind::remote ) color = theme.info;
+        label = ref.kind == orbit::core::ref_kind::tag ? "tag " + ref.name : ref.name;
         --remaining;
     }
-    if( remaining && end - pos.x >= 28.f )
+
+    auto const room = std::clamp( width * .34f, 58.f, 172.f ) - 14.f;
+    auto const suffix = remaining ? "  +" + motor::to_string( remaining ) : motor::string_t{};
+    auto const space = room - ImGui::CalcTextSize( suffix.c_str() ).x;
+    if( remaining && space >= ImGui::CalcTextSize( "HEAD" ).x )
+        label = orbit::fit_name( label, space ) + suffix;
+    else
+        label = orbit::fit_name( label, room );
+    auto const right = pos.x + width;
+    auto const left = right - ImGui::CalcTextSize( label.c_str() ).x - 14.f;
+    auto * draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled( { left, pos.y - 3.f }, { right, pos.y + 17.f },
+        tint( color, entry.head ? .14f : .10f ), 5.f );
+    draw->AddText( { left + 7.f, pos.y }, ImGui::GetColorU32( color ), label.c_str() );
+    ImGui::PopFont();
+    return left - 10.f;
+}
+
+void_t draw_metadata( orbit::theme_in_t theme, orbit::core::history_entry_in_t entry,
+    ImVec2 const pos, float_t const width )
+{
+    auto const muted = ImGui::GetColorU32( theme.muted );
+    ImGui::PushFont( theme.fonts.body(), 15.f );
+    auto const date_width = ImGui::CalcTextSize( entry.date.c_str() ).x;
+    auto const author = std::string_view( entry.author ).substr( 0, 256 );
+    auto const author_width = ImGui::CalcTextSize( author.data(), author.data() + author.size() ).x;
+    auto const minimum = std::min( author_width, 62.f ) + 18.f + date_width;
+    auto room = width;
+    ImGui::PushFont( theme.fonts.code(), 14.f );
+    auto const hash = std::string_view( entry.id ).substr( 0, 8 );
+    auto const hash_width = ImGui::CalcTextSize( hash.data(), hash.data() + hash.size() ).x;
+    if( room >= minimum + 14.f + hash_width )
     {
-        auto const count = "+" + motor::to_string( remaining );
-        fit( pos, end - pos.x, ImGui::GetColorU32( theme.muted ), count );
-        pos.x += ImGui::CalcTextSize( count.c_str() ).x + 8.f;
+        fit( { pos.x + width - hash_width, pos.y + 1.f }, hash_width, muted, hash );
+        room -= hash_width + 14.f;
     }
-    return pos.x;
+    ImGui::PopFont();
+
+    // On narrow lists keep the author readable. Never clip a date or partial hash.
+    if( room >= minimum )
+    {
+        room = std::min( author_width, room - date_width - 18.f );
+        auto * draw = ImGui::GetWindowDrawList();
+        if( room > 0.f ) draw->AddCircleFilled( { pos.x + room + 9.f, pos.y + 8.f }, 1.3f, muted );
+        draw->AddText(
+            { pos.x + ( room > 0.f ? room + 18.f : 0.f ), pos.y }, muted, entry.date.c_str() );
+    }
+    fit( pos, room, muted, author );
+    ImGui::PopFont();
 }
 
 void_t tooltip( orbit::theme_in_t theme, orbit::core::history_entry_in_t entry )
@@ -144,31 +161,29 @@ void_t tooltip( orbit::theme_in_t theme, orbit::core::history_entry_in_t entry )
 orbit::history_graph::history_graph( std::size_t const lanes, float_t const row_height )
     : origin( ImGui::GetCursorScreenPos() ), stride( row_height )
 {
-    pitch = lanes > 6 ? 14.f : 19.f;
-    width = 36.f + float_t( lanes > 0 ? lanes - 1 : 0 ) * pitch;
+    pitch = lanes > 6 ? 15.f : 19.f;
+    width = 39.f + float_t( lanes > 0 ? lanes - 1 : 0 ) * pitch;
 }
 
-void_t orbit::history_graph::draw_row(
-    orbit::theme_in_t theme, orbit::core::history_entry_in_t entry, float_t const row_width ) const
+void_t orbit::history_graph::draw_row( orbit::theme_in_t theme,
+    orbit::core::history_entry_in_t entry, float_t const row_width, bool_t const selected ) const
 {
     auto const item = ImGui::GetItemRectMin();
     auto const left = item.x + width;
-    auto const right = item.x + row_width - 8.f;
-    auto const title = item.y + 5.f;
-    auto const x = draw_refs( theme, entry, { left, title }, right - left );
+    auto const room = row_width - width - 10.f;
+    auto const center = item.y + stride * .5f;
+    if( !selected )
+        ImGui::GetWindowDrawList()->AddLine( { left, item.y + stride - 1.f },
+            { left + room, item.y + stride - 1.f }, ImGui::GetColorU32( ImGuiCol_Border ) );
+
+    auto const end = draw_ref( theme, entry, { left, center - 18.f }, room );
+    ImGui::PushFont( selected ? theme.fonts.strong() : theme.fonts.body(), 18.f );
     auto const subject = entry.subject.empty()
                              ? std::string_view( "(no subject)" )
                              : std::string_view( entry.subject ).substr( 0, 1024 );
-    fit( { x, title }, right - x, ImGui::GetColorU32( ImGuiCol_Text ), subject );
-    auto const y = title + ImGui::GetTextLineHeight() + 4.f;
-    auto const muted = ImGui::GetColorU32( theme.muted );
-    ImGui::PushFont( theme.fonts.code(), 0.f );
-    auto const hash = std::string_view( entry.id ).substr( 0, 8 );
-    fit( { left, y }, right - left, muted, hash );
-    auto const details = left + ImGui::CalcTextSize( "00000000   " ).x;
+    fit( { left, center - 20.f }, end - left, ImGui::GetColorU32( ImGuiCol_Text ), subject );
     ImGui::PopFont();
-    fit( { details, y }, right - details, muted,
-        entry.date + "   " + entry.author.substr( 0, 256 ) );
+    draw_metadata( theme, entry, { left, center + 3.f }, room );
     tooltip( theme, entry );
 }
 
@@ -186,7 +201,7 @@ void_t orbit::history_graph::draw_tracks( orbit::theme_in_t theme, orbit::core::
 
     auto const x = [ this ]( std::size_t const lane )
     {
-        return origin.x + 17.f + pitch * float_t( lane );
+        return origin.x + 20.f + pitch * float_t( lane );
     };
     auto const y = [ this ]( std::size_t const row )
     {
@@ -199,7 +214,7 @@ void_t orbit::history_graph::draw_tracks( orbit::theme_in_t theme, orbit::core::
     for( std::size_t lane = 0; lane < layout.tracks.size(); ++lane )
     {
         auto const & track = layout.tracks[ lane ];
-        auto const line = tint( lane_color( theme, lane ), .78f );
+        auto const line = tint( lane_color( theme, lane ), .68f );
         auto const center = x( lane );
         auto edge = std::lower_bound( track.begin(), track.end(), first,
             []( orbit::core::graph_edge_in_t item, std::size_t const row )
@@ -238,19 +253,13 @@ void_t orbit::history_graph::draw_tracks( orbit::theme_in_t theme, orbit::core::
         auto const ink = ImGui::GetColorU32( color );
         bool_t const active = selected == entry.id;
         bool_t const merge = entry.parents.size() > 1;
-        auto const fill = ImGui::GetColorU32( active ? ImGuiCol_Header : ImGuiCol_ChildBg );
-        auto const radius = merge ? 6.f : 4.5f;
+        auto const fill = active ? ImGui::GetColorU32( theme.file_selection )
+                                 : ImGui::GetColorU32( ImGuiCol_ChildBg );
+        auto const radius = ( merge ? 5.5f : 4.5f ) + ( active ? 1.f : 0.f );
         draw->AddCircleFilled( center, radius + 1.5f, fill );
         if( merge )
             draw->AddCircle( center, radius, ink, 0, 2.5f );
         else
             draw->AddCircleFilled( center, radius, ink );
-        if( entry.head )
-            draw->AddCircle( center, 9.f, ImGui::GetColorU32( theme.accent ), 0, 1.8f );
-        if( active )
-        {
-            auto const ring = entry.head ? 12.f : 9.f;
-            draw->AddCircle( center, ring, ImGui::GetColorU32( ImGuiCol_Text ), 0, 1.5f );
-        }
     }
 }

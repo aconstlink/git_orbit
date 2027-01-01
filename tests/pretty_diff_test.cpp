@@ -66,14 +66,21 @@ void_t check_files()
     diff.index( patch );
     auto const & rows = diff.rows;
     check( diff.supported && diff.files == 4 && diff.additions == 1 && diff.deletions == 1 &&
-               rows.size() == 13,
+               rows.size() == 11,
         "Multiple files" );
-    check( rows[ 2 ].length == 0 && rows[ 3 ].length == 0 && rows[ 3 ].new_line == 1 &&
-               rows[ 7 ].length == 0 && rows[ 7 ].old_line == 1,
-        "Empty rows" );
-    for( std::size_t const i : { 1, 4, 9, 10, 12 } )
+    check( rows[ 2 ].kind == orbit::pretty_kind::added && rows[ 2 ].length == 0 &&
+               rows[ 2 ].new_line == 1 && rows[ 5 ].kind == orbit::pretty_kind::removed &&
+               rows[ 5 ].length == 0 && rows[ 5 ].old_line == 1,
+        "An empty hunk header should not hide empty lines" );
+    for( std::size_t const i : { 1, 3, 7, 8, 10 } )
         check( rows[ i ].kind == orbit::pretty_kind::note && rows[ i ].length,
             "Dropped metadata or missing newline marker" );
+
+    diff.index( "diff --git a/demo b/demo\n@@ -1 +1 @@\n-a\n+b\n@@ -9 +9 @@\n-c\n+d" );
+    check( diff.supported && rows.size() == 6 && rows[ 0 ].kind == orbit::pretty_kind::file &&
+               rows[ 1 ].kind == orbit::pretty_kind::removed &&
+               rows[ 3 ].kind == orbit::pretty_kind::hunk && rows[ 3 ].old_line == 9,
+        "Keep the separator between independent hunks" );
 }
 
 void_t check_highlights()

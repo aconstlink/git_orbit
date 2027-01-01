@@ -9,6 +9,8 @@ namespace orbit
 {
 using namespace motor::core::types;
 
+void_t draw_copy_icon( ImVec2 const center, ImU32 const color );
+
 struct patch_preview : orbit::text_preview_t
 {
     motor::string_t error;
@@ -16,7 +18,7 @@ struct patch_preview : orbit::text_preview_t
 
     void_t index_patch( std::stop_token const & stop );
     void_t draw_patch( orbit::theme_in_t theme, bool_ref_t pretty, char_cptr_t const id,
-        char_cptr_t const label, ImVec4 const & color, char_cptr_t const kind = nullptr );
+        char_cptr_t const label = nullptr, char_cptr_t const kind = nullptr );
 
   private:
 

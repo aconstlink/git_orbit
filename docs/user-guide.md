@@ -134,21 +134,30 @@ and committing. Publishing commits is a separate action.
 
 ## History
 
-Open **History** with **Ctrl+2**. The graph starts with 100 commits. **All
-branches** includes local branches, remote-tracking branches, tags and HEAD.
-It reads the local repository without fetching. Choose **Current branch** to
-follow only commits reachable from HEAD. A shared selection survives switching
-views. **HEAD** jumps back to the checked-out commit when it is loaded.
+Open **History** with **Ctrl+2**. The graph starts with up to 100 commits.
+**All branches** includes local branches, remote-tracking branches, tags
+and HEAD. It reads the local repository without fetching. Choose
+**Current branch** to follow only commits reachable from HEAD. Click **HEAD**
+to jump to the checked-out commit when it is loaded.
 
-Each row represents one commit. A filled node marks a regular commit and a
-hollow node marks a merge. The first parent continues in the same lane. The
-other lines trace additional parents. Local branch labels use teal, remote
-branches blue and tags gold. Hover a row for the full commit ID and refs.
-The diff below a merge compares it with its first parent.
+In **2D**, click a row or use the arrow keys to select a commit. A filled
+node marks a regular commit and a hollow node marks a merge. The first
+parent continues in the same lane. The other lines trace additional parents.
+Local branch labels use teal, remote branches blue and tags gold. Hover over
+a row for the full commit ID and all refs.
 
-Click the graph or use the arrow keys in the list to select a commit. Drag
-the lower border of the list to resize it above the diff. **Load more** adds
-up to 100 older commits while keeping the current patch and scroll position.
+In both **2D** and **3D**, the details appear to the right of the graph or
+below it in narrow windows. Drag the divider to resize the panes. The details
+show the subject, author and date. Click the short hash or its copy icon to
+copy the full commit ID.
+
+When available, the diff header shows the file count, additions and deletions.
+For a merge, the diff compares the selected commit with its first parent.
+Toggle [**Pretty**](#read-a-diff) to switch between the focused view and the
+original Git output. **Copy diff** copies the original patch in either view.
+
+When older commits are available, **Load more** below the list or scene adds
+up to 100 at a time and keeps your selection.
 
 ### Pull the current branch
 
@@ -165,14 +174,13 @@ have fetched new remote commits. The console records the command and exit code.
 
 ### Explore commits in 3D
 
-Toggle **3D** in History to explore the same commits in a Motor scene. The
-list and scene share the branch filter, selection and diff. Switching views
-uses the loaded history. Select **HEAD** to return to the checked-out commit.
+Choose **3D** in the History toolbar to explore the graph in a Motor scene.
+Switch back to **2D** to see the list. Both views share the loaded commits,
+branch filter, selection and diff.
 
 Each sphere represents one commit. Larger spheres indicate merges, and a
-tilted ring marks HEAD. The lines connect each commit to its parents. Click a
-sphere to see the commit ID, author, date, subject and diff. On narrow windows
-the details move below the scene.
+tilted ring marks HEAD. The lines connect each commit to its parents. Click
+a sphere to see its details and diff.
 
 - Drag with the left mouse button to orbit. Use the wheel to zoom.
 - Drag with the right or middle button, or hold Shift while dragging, to pan.

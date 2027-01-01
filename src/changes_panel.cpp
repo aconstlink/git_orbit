@@ -639,8 +639,8 @@ void_t orbit::changes_panel::draw_diff( orbit::theme_in_t theme, bool_ref_t pret
         return;
     }
 
-    preview_.draw_patch( theme, pretty, "Patch", selected_path_.c_str(), theme.accent,
-        change_label( selected_kind_ ) );
+    preview_.draw_patch(
+        theme, pretty, "Patch", selected_path_.c_str(), change_label( selected_kind_ ) );
 }
 
 bool_t orbit::changes_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty )
