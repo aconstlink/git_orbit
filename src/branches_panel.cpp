@@ -298,11 +298,17 @@ void_t orbit::branches_panel::confirm( orbit::theme_in_t theme, bool_t const ope
     }
     ImGui::Separator();
     if( ImGui::Button( "Cancel" ) || ImGui::IsKeyPressed( ImGuiKey_Escape ) )
+    {
         ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
     auto const label = action_label( action );
     if( ImGui::GetContentRegionAvail().x > ImGui::CalcTextSize( label ).x + 118.f )
         ImGui::SameLine();
-    ImGui::BeginDisabled( needs_name && !name_[ 0 ] );
+    // A second click on the menu item may land on the newly opened dialog.
+    bool_t const repeated = ImGui::GetMouseClickedCount( ImGuiMouseButton_Left ) > 1;
+    ImGui::BeginDisabled( ( needs_name && !name_[ 0 ] ) || ( removing && repeated ) );
     if( removing )
         ImGui::PushStyleColor( ImGuiCol_Text, theme.negative );
     else
