@@ -32,7 +32,11 @@ jobs:
           }
 
       - name: Configure
-        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON -DGIT_ORBIT_BUILD_APP=ON -DMOTOR_LIBRARY_BUILD_SHARED=ON
+        env:
+          CLIENT_ID: ${{ vars.GIT_ORBIT_GITHUB_CLIENT_ID }}
+        run: >-
+          cmake -S . -B build -A x64 -DBUILD_TESTING=ON -DGIT_ORBIT_BUILD_APP=ON
+          -DMOTOR_LIBRARY_BUILD_SHARED=ON "-DGIT_ORBIT_GITHUB_CLIENT_ID=$env:CLIENT_ID"
 
       - name: Build
         run: cmake --build build --config Release --parallel 2

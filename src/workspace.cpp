@@ -129,7 +129,6 @@ void_t orbit::workspace::navigate( orbit::local_view const next )
     history_.dismiss_pull();
     if( push_.active() ) push_.close();
     if( view_ != orbit::local_view::repositories ) last_detail_ = view_;
-    if( show_github_ ) github_->clear_input();
     show_github_ = false;
     view_ = next;
 }

@@ -62,7 +62,7 @@ orbit::core::github_catalog_t failure(
 {
     if( response.status == 401 )
         return problem( orbit::core::github_failure::authentication,
-            "GitHub rejected the token. Sign in with a valid, unexpired token." );
+            "GitHub authorization has expired or was revoked. Sign in again." );
 
     bool_t const limited = response.remaining == "0" || !response.retry_after.empty() ||
                            response.body.find( "rate limit" ) != response.body.npos;
@@ -71,7 +71,7 @@ orbit::core::github_catalog_t failure(
             "GitHub rate limit reached. Wait before refreshing the list.", login );
     if( response.status == 403 )
         return problem( orbit::core::github_failure::access,
-            "GitHub denied access. Check token permissions and organization approval.", login );
+            "GitHub denied access. Check app installation and organization approval.", login );
     if( response.status == 0 )
         return problem( orbit::core::github_failure::offline,
             "Could not reach GitHub. Check your connection or browse local checkouts.", login );

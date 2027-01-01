@@ -37,11 +37,52 @@ test requires a graphics device and runs separately on a local desktop.
 This waits for repository status, draws eight frames and exits. Check
 interactive behavior such as graph navigation and staging manually.
 
+## GitHub App setup
+
+gitOrbit uses the public client ID of **GitOrbitClient** by default. Local
+Git features and tests work without signing in. To use your own registration,
+create a [GitHub App](https://github.com/settings/apps/new).
+Use the repository URL for the homepage, enable **Device Flow**, leave
+the callback URL empty and disable the webhook. Keep token expiration enabled.
+Grant only [read access to repository metadata](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user).
+For a private test, choose **Only on this account**. Use **Install App** to
+select repositories. Other accounts need an app they can install.
+
+If GitHub returns `device_flow_disabled`, open the [app settings](https://github.com/settings/apps),
+choose **Edit** for your app, enable **Enable Device Flow** under
+**Identifying and authorizing users**, and save the change. Retry sign-in
+without rebuilding gitOrbit. [GitHub's registration guide](https://docs.github.com/en/apps/maintaining-github-apps/modifying-a-github-app-registration)
+describes the setting for personal and organization accounts.
+
+Copy the **Client ID** from the app's **General** page. This is a public
+identifier. Never use an app ID, client secret, private key or personal
+access token here. For a local run in PowerShell, set the environment
+variable before launching gitOrbit.
+
+```powershell
+$env:GIT_ORBIT_GITHUB_CLIENT_ID = "YOUR_PUBLIC_CLIENT_ID"
+.\build\bin\Release\gitOrbit.exe ..
+```
+
+For a distributable build, pass `-DGIT_ORBIT_GITHUB_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID`
+to CMake when configuring. The runtime variable overrides that default.
+CI and release builds can override the default with the **Actions repository
+variable** `GIT_ORBIT_GITHUB_CLIENT_ID`. Leave it unset to use GitOrbitClient.
+
+The [device flow](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)
+uses no client secret or OAuth scopes. After an authentication failure,
+gitOrbit tries to [renew the authorization](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens)
+once if a refresh token is available. Windows stores a remembered token pair
+in a single generic credential named `gitOrbit:github.com:<client-id>`.
+Sign-out removes that entry. Git's credential helpers and SSH are independent.
+
 ## Tests without the desktop app
 
 After initializing the submodules, build just the tests and their dependencies.
 They run without a window or graphics device. Pull and push tests use disposable local
-remotes. GitHub tests use sample responses and require no credentials.
+remotes. GitHub tests use sample responses. The Windows vault test creates
+and removes a synthetic credential under a unique test ID. CTest skips it
+if the Windows user session has no persistent credential store.
 
 ```powershell
 cmake -S . -B build-core -A x64 -DGIT_ORBIT_BUILD_APP=OFF -DBUILD_TESTING=ON
@@ -127,7 +168,9 @@ version and create a new tag.
 - [console_panel.cpp](../src/console_panel.cpp) draws the prompt, controls and selectable transcript.
 - [push_panel.cpp](../src/push_panel.cpp) manages destination selection, review, confirmation and progress.
 - [github_panel.cpp](../src/github_panel.cpp) manages sign-in, filtering and local checkout selection.
-- [github_http.h](../src/github_http.h) creates a session for the WinHTTP and libcurl transports.
+- [github_session.cpp](../src/github_session.cpp) manages sign-in, renewal, cancellation and sign-out.
+- [github_credentials.cpp](../src/github_credentials.cpp) stores optional Windows credentials.
+- [github_http.h](../src/github_http.h) restricts authenticated requests to the catalog endpoints.
 
 ### Core library
 
@@ -137,6 +180,7 @@ dependencies used by its types. The library follows `MOTOR_LIBRARY_BUILD_SHARED`
 To test static linking, configure a separate build directory with
 `-DMOTOR_LIBRARY_BUILD_SHARED=OFF`.
 
+- [github_device.cpp](../lib/orbit/core/github_device.cpp) handles device codes, polling and renewal.
 - [github.cpp](../lib/orbit/core/github.cpp) reads the GitHub account and paginated repository list.
 - [github_remotes.cpp](../lib/orbit/core/github_remotes.cpp) matches GitHub remotes to local checkouts.
 - [repositories.cpp](../lib/orbit/core/repositories.cpp) reads the folder and Git HEAD.
@@ -167,6 +211,9 @@ To test static linking, configure a separate build directory with
 - [terminal_test.cpp](../tests/terminal_test.cpp) verifies UI logging and command execution across checkouts.
 - [git_pull_test.cpp](../tests/git_pull_test.cpp) tests fast-forwards, stale targets, local edits, divergence and remote errors.
 - [git_push_test.cpp](../tests/git_push_test.cpp) tests first pushes, follow-ups and rejections against local bare remotes.
+- [github_device_test.cpp](../tests/github_device_test.cpp) tests the device flow and refresh responses.
+- [github_session_test.cpp](../tests/github_session_test.cpp) tests the account lifecycle with a fake store and transport.
+- [github_credentials_test.cpp](../tests/github_credentials_test.cpp) checks the platform credential store.
 - [github_test.cpp](../tests/github_test.cpp) tests pagination, filtering, cancellation and API errors.
 - [github_remotes_test.cpp](../tests/github_remotes_test.cpp) tests SSH and HTTPS matching across checkouts.
 - [pretty_diff_test.cpp](../tests/pretty_diff_test.cpp) tests context folding, line numbers, UTF-8 highlights and fallback to the original patch.

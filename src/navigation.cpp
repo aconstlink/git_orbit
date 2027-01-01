@@ -234,7 +234,7 @@ bool_t sidebar_toggle( orbit::theme_in_t theme, bool_t const collapsed, bool_t c
     return clicked;
 }
 
-void_t draw_sources( bool_t & github, float_t const available, orbit::github_panel_t & panel )
+void_t draw_sources( bool_t & github, float_t const available )
 {
     auto const button = [ & ]( char_cptr_t const label, bool_t const remote )
     {
@@ -242,10 +242,7 @@ void_t draw_sources( bool_t & github, float_t const available, orbit::github_pan
         ImGui::PushStyleColor( ImGuiCol_Button,
             active ? ImGui::GetStyleColorVec4( ImGuiCol_Header ) : ImVec4( 0, 0, 0, 0 ) );
         if( ImGui::Button( label, { std::min( 88.f, available * 0.5f ), 34 } ) && !active )
-        {
-            panel.clear_input();
             github = remote;
-        }
         ImGui::PopStyleColor();
     };
     button( "Local", false );
@@ -434,7 +431,7 @@ float_t orbit::workspace::draw_header( float_t const width )
         if( view_ == orbit::local_view::repositories )
         {
             ImGui::SetCursorPos( { left, 9 } );
-            draw_sources( show_github_, width - left - 12.f, *github_ );
+            draw_sources( show_github_, width - left - 12.f );
         }
         else if( !checkout_.empty() )
         {

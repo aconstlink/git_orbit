@@ -227,22 +227,30 @@ remotes with multiple push URLs are excluded from this single-target workflow.
 
 ## GitHub repositories
 
-1. In **Repositories**, select **GitHub** in the header and sign in with
-   a personal access token. The sign-in screen links to
-   [GitHub's token settings](https://github.com/settings/personal-access-tokens/new).
-   For a fine-grained token, choose the owner and repositories you need.
-   [Read access to repository metadata](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user)
-   is sufficient for the list. The token determines which repositories appear.
-2. Check the connected account and filter by owner, name or `owner/name`.
+1. In **Repositories**, select **GitHub**. On Windows, check **Remember me**
+   if you want to keep this sign-in in Windows Credential Manager. By default
+   the session ends when you close gitOrbit.
+2. Select **Sign in with GitHub**. Confirm that your browser is on
+   [github.com/login/device](https://github.com/login/device), then enter the
+   one-time code shown in gitOrbit. Only enter a code you just requested.
+   Approve access on GitHub. You can use the link to reopen the page or
+   **Cancel** to stop waiting. If the code expires, start sign-in again.
+3. Check the connected account and filter by owner, name or `owner/name`.
    Select a repository to see its visibility and open or copy its GitHub link.
    **Refresh GitHub** reloads all pages. **Scan** rescans the local folder.
-3. **Local** in the list counts matching checkouts. Use **Open checkout**
+4. **Local** in the list counts matching checkouts. Use **Open checkout**
    next to the path you want. Matching looks at GitHub SSH and HTTPS remotes
    in the scanned folder. Listing repositories never clones them.
 
-The token stays in memory for the session. **Sign out** clears the account
-and list. Local browsing remains available offline, even during a request.
-Push uses Git's own credential handling independently of this sign-in.
+The browser lists repositories accessible to both your account and the
+GitHub App. For missing private repositories, check the app installation
+and any organization approval. The default GitHub App is **GitOrbitClient**.
+See [GitHub App setup](development.md#github-app-setup) for custom builds.
+
+Local browsing stays available during sign-in and offline. Reopen **GitHub**
+to use a remembered account. **Sign out** clears the local session, list
+and saved gitOrbit credential. Pull and push keep using Git's configured
+HTTPS credential helper or SSH setup.
 
 ## Git console
 

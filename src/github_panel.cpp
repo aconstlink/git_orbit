@@ -1,5 +1,4 @@
 #include <github_panel.h>
-#include <github_http.h>
 
 #include <imgui.h>
 
@@ -29,15 +28,7 @@ bool_t ready( std::future< T > const & task )
 
 orbit::github_panel::~github_panel()
 {
-    cancel_request_.request_stop();
     cancel_match_.request_stop();
-    clear_input();
-}
-
-void_t orbit::github_panel::clear_input()
-{
-    volatile char_t * const bytes = token_.data();
-    for( std::size_t i = 0; i < token_.size(); ++i ) bytes[ i ] = 0;
 }
 
 void_t orbit::github_panel::invalidate_local()
@@ -50,25 +41,20 @@ void_t orbit::github_panel::invalidate_local()
 
 void_t orbit::github_panel::sign_out()
 {
-    cancel_request_.request_stop();
-    client_ = {};
-    clear_input();
+    session_.sign_out();
+    challenge_.reset();
+    remember_ = false;
+    clear_catalog();
+}
+
+void_t orbit::github_panel::clear_catalog()
+{
     filter_.fill( 0 );
     catalog_ = {};
     notice_.clear();
     selected_ = 0;
     visible_.clear();
     invalidate_local();
-}
-
-void_t orbit::github_panel::load()
-{
-    if( reading_.valid() || !client_ ) return;
-    cancel_request_ = std::stop_source{};
-    notice_.clear();
-    reading_ =
-        std::async( std::launch::async, [ get = client_, stop = cancel_request_.get_token() ]()
-    { return orbit::core::read_github( get, stop ); } );
 }
 
 void_t orbit::github_panel::refilter()
@@ -86,39 +72,33 @@ void_t orbit::github_panel::refilter()
 
 void_t orbit::github_panel::poll()
 {
-    if( ready( reading_ ) )
+    if( auto result = session_.poll() )
     {
-        auto result = reading_.get();
-        if( !cancel_request_.stop_requested() )
+        if( result->failure == orbit::core::github_failure::none )
         {
-            if( result.failure == orbit::core::github_failure::none )
-            {
-                motor::string_t previous;
-                if( selected_ < catalog_.repositories.size() )
-                    previous = catalog_.repositories[ selected_ ].full_name;
-                catalog_ = std::move( result );
-                auto const & repos = catalog_.repositories;
-                auto const entry = std::ranges::find(
-                    repos, previous, &orbit::core::github_repository_t::full_name );
-                selected_ = entry == repos.end() ? 0 : std::size_t( entry - repos.begin() );
-                refilter();
-                invalidate_local();
-            }
-            else
-            {
-                // A failed refresh never substitutes the first few pages for a complete list.
-                if( catalog_.login.empty() ||
-                    result.failure == orbit::core::github_failure::authentication ||
-                    result.failure == orbit::core::github_failure::access ||
-                    ( !result.login.empty() && result.login != catalog_.login ) )
-                {
-                    sign_out();
-                }
-                notice_ = std::move( result.error );
-                if( !catalog_.login.empty() ) notice_ += " Showing the last loaded list.";
-            }
+            motor::string_t previous;
+            if( selected_ < catalog_.repositories.size() )
+                previous = catalog_.repositories[ selected_ ].full_name;
+            catalog_ = std::move( *result );
+            auto const & repos = catalog_.repositories;
+            auto const entry =
+                std::ranges::find( repos, previous, &orbit::core::github_repository_t::full_name );
+            selected_ = entry == repos.end() ? 0 : std::size_t( entry - repos.begin() );
+            notice_.clear();
+            refilter();
+            invalidate_local();
+        }
+        else
+        {
+            // A failed refresh never substitutes the first few pages for a complete list.
+            if( !session_.connected() || result->failure == orbit::core::github_failure::access ||
+                ( !result->login.empty() && result->login != catalog_.login ) )
+                clear_catalog();
+            notice_ = std::move( result->error );
+            if( !catalog_.login.empty() ) notice_ += " Showing the last loaded list.";
         }
     }
+    if( session_.connected() || !session_.busy() ) challenge_.reset();
 
     if( ready( matching_ ) )
     {
@@ -146,40 +126,97 @@ void_t orbit::github_panel::draw_sign_in( orbit::theme_in_t theme )
         ImGui::GetCursorPosX() + ( ImGui::GetContentRegionAvail().x - width ) * 0.5f );
     if( ImGui::BeginChild( "Connect", { width, 0 }, ImGuiChildFlags_AlwaysUseWindowPadding ) )
     {
+        constexpr char_cptr_t url = "https://github.com/login/device";
+        auto const now = std::chrono::steady_clock::now();
+        if( auto code = session_.take_challenge(); code && code->expires > now )
+        {
+            challenge_ = std::move( code );
+            auto const open = ImGui::GetPlatformIO().Platform_OpenInShellFn;
+            if( !open || !open( ImGui::GetCurrentContext(), url ) )
+                notice_ = "Could not open your browser. Use the link below.";
+        }
+
         ImGui::TextColored( theme.accent, "GITHUB" );
         ImGui::PushFont( theme.fonts.strong(), 25 );
-        ImGui::TextUnformatted( "Connect your account" );
+        ImGui::TextWrapped( "%s", challenge_ ? "Confirm in your browser" : "Connect your account" );
         ImGui::PopFont();
-        ImGui::TextWrapped(
-            "Browse your GitHub repositories and find their checkouts in the scanned folder." );
         ImGui::Spacing();
-        ImGui::TextUnformatted( "Personal access token" );
-        ImGui::SetNextItemWidth( -1 );
-        bool_t const enter = ImGui::InputText( "##github-token", token_.data(), token_.size(),
-            ImGuiInputTextFlags_Password | ImGuiInputTextFlags_NoUndoRedo |
-                ImGuiInputTextFlags_EnterReturnsTrue );
-        ImGui::TextDisabled( "Kept in memory for this session only." );
-        warning( theme, notice_ );
-        ImGui::BeginDisabled( !token_[ 0 ] || reading_.valid() );
-        theme.push_action();
-        if( ( ImGui::Button( "Sign in", { 128, 0 } ) || enter ) && token_[ 0 ] &&
-            !reading_.valid() )
+        if( session_.stopping() )
+            ImGui::TextDisabled( "Finishing the cancelled request..." );
+        else if( session_.busy() )
         {
-            client_ = orbit::github_client( token_.data() );
-            clear_input();
-            if( client_ )
-                load();
+            if( challenge_ && challenge_->expires > now )
+            {
+                ImGui::TextWrapped( "Enter this one-time code on GitHub to authorize gitOrbit." );
+                ImGui::Spacing();
+                ImGui::PushFont( theme.fonts.code(), 28 );
+                ImGui::TextColored( theme.accent, "%s", challenge_->user_code.c_str() );
+                ImGui::PopFont();
+                if( ImGui::GetContentRegionAvail().x > 310.f ) ImGui::SameLine( 0, 20 );
+                if( ImGui::Button( "Copy code" ) )
+                    ImGui::SetClipboardText( challenge_->user_code.c_str() );
+                ImGui::Spacing();
+                ImGui::TextLinkOpenURL( "github.com/login/device", url );
+                auto const seconds =
+                    std::chrono::ceil< std::chrono::seconds >( challenge_->expires - now ).count();
+                ImGui::TextDisabled(
+                    "Expires in %d:%02d", int_t( seconds / 60 ), int_t( seconds % 60 ) );
+            }
             else
-                notice_ = "Check your GitHub token for spaces or invalid characters.";
+                ImGui::TextDisabled( challenge_ ? "Code expired." : "Contacting GitHub..." );
+            ImGui::Spacing();
+            if( ImGui::Button( "Cancel" ) )
+            {
+                session_.cancel();
+                challenge_.reset();
+                notice_ = "Sign-in cancelled.";
+            }
         }
-        orbit::theme::pop_action();
-        ImGui::EndDisabled();
+        else
+        {
+            if( session_.configured() )
+            {
+                ImGui::TextWrapped( "Browse your repositories and find local checkouts. "
+                                    "GitHub will open in your browser to confirm read access to "
+                                    "repository metadata." );
+                ImGui::Spacing();
+#ifdef _WIN32
+                ImGui::Checkbox( "Remember me", &remember_ );
+                ImGui::PushStyleColor( ImGuiCol_Text, theme.muted );
+                ImGui::TextWrapped( "%s", remember_
+                                              ? "Save this sign-in in Windows Credential Manager."
+                                              : "Only for this session." );
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+#endif
+            }
+            else
+            {
+                ImGui::TextWrapped( "This build needs a GitHub App client ID to enable sign-in. "
+                                    "Local repositories remain available." );
+                ImGui::Spacing();
+                ImGui::TextWrapped( "Set GIT_ORBIT_GITHUB_CLIENT_ID to the public client ID "
+                                    "and restart gitOrbit." );
+                ImGui::TextLinkOpenURL( "GitHub App settings", "https://github.com/settings/apps" );
+                ImGui::Spacing();
+            }
+            ImGui::BeginDisabled( !session_.configured() );
+            theme.push_action();
+            if( ImGui::Button( "Sign in with GitHub",
+                    { std::min( ImGui::GetContentRegionAvail().x, 210.f ), 36 } ) )
+            {
+                notice_.clear();
+                session_.sign_in( remember_ );
+            }
+            orbit::theme::pop_action();
+            ImGui::EndDisabled();
+        }
         ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::TextWrapped( "Use a fine-grained token with read access to repository metadata. "
-                            "Only repositories available to that token will appear." );
-        ImGui::TextLinkOpenURL(
-            "Create a token on GitHub", "https://github.com/settings/personal-access-tokens/new" );
+        warning( theme, notice_ );
+        warning( theme, session_.warning() );
+        if( session_.needs_cleanup() && !session_.busy() &&
+            ImGui::Button( "Remove saved sign-in" ) )
+            sign_out();
     }
     ImGui::EndChild();
 }
@@ -195,7 +232,7 @@ void_t orbit::github_panel::draw_list( orbit::theme_in_t theme )
     {
         ImGui::TextWrapped(
             catalog_.repositories.empty()
-                ? "No repositories available to this token. Check its repository access on GitHub."
+                ? "No repositories available. Check which repositories the GitHub App can access."
                 : "No repositories match this filter." );
         return;
     }
@@ -299,7 +336,8 @@ orbit::core::path_t orbit::github_panel::draw_details(
 orbit::core::path_t orbit::github_panel::draw(
     orbit::theme_in_t theme, orbit::core::scan_result_in_t scan )
 {
-    if( !client_ )
+    session_.restore();
+    if( !session_.connected() )
     {
         draw_sign_in( theme );
         return {};
@@ -315,25 +353,27 @@ orbit::core::path_t orbit::github_panel::draw(
 
     ImGui::AlignTextToFramePadding();
     if( catalog_.login.empty() )
-        ImGui::TextDisabled( "Signing in to GitHub..." );
+        ImGui::TextDisabled( session_.busy() ? "Loading GitHub..." : "GitHub unavailable" );
     else
         ImGui::TextColored( theme.accent, "@%s", catalog_.login.c_str() );
 
     if( ImGui::GetContentRegionAvail().x > 465.f ) ImGui::SameLine();
-    if( !catalog_.login.empty() )
+    ImGui::BeginDisabled( session_.busy() );
+    if( ImGui::Button( catalog_.login.empty() ? "Retry" : "Refresh GitHub" ) )
     {
-        ImGui::BeginDisabled( reading_.valid() );
-        if( ImGui::Button( "Refresh GitHub" ) ) load();
-        ImGui::EndDisabled();
-        ImGui::SameLine();
+        notice_.clear();
+        session_.refresh();
     }
-    if( ImGui::Button( catalog_.login.empty() ? "Cancel" : "Sign out" ) )
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if( ImGui::Button( "Sign out" ) )
     {
         sign_out();
         return {};
     }
+    warning( theme, session_.warning() );
     warning( theme, notice_ );
-    if( reading_.valid() ) ImGui::ProgressBar( -float_t( ImGui::GetTime() ) - 1.f, { -1, 5 }, "" );
+    if( session_.busy() ) ImGui::ProgressBar( -float_t( ImGui::GetTime() ) - 1.f, { -1, 5 }, "" );
     if( catalog_.login.empty() ) return {};
 
     orbit::core::path_t open;

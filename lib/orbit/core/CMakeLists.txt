@@ -14,6 +14,8 @@ set( sources
     terminal.cpp
     github.h
     github.cpp
+    github_device.h
+    github_device.cpp
     github_remotes.h
     github_remotes.cpp
     pull.h

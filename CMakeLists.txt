@@ -23,6 +23,10 @@ add_subdirectory( motor EXCLUDE_FROM_ALL )
 add_subdirectory( lib/orbit/core )
 
 if( GIT_ORBIT_BUILD_APP )
+    set( GIT_ORBIT_GITHUB_CLIENT_ID "" CACHE STRING "Override the public GitOrbitClient ID" )
+    if( NOT GIT_ORBIT_GITHUB_CLIENT_ID MATCHES "^[A-Za-z0-9._-]*$" )
+        message( FATAL_ERROR "Invalid GitHub App client ID." )
+    endif()
     add_executable( git_orbit
         src/main.cpp
         src/workspace.cpp src/workspace.h src/navigation.cpp
@@ -47,9 +51,12 @@ if( GIT_ORBIT_BUILD_APP )
         src/push_panel.cpp src/push_panel.h
         src/github_panel.cpp src/github_panel.h
         src/github_http.h
+        src/github_session.cpp src/github_session.h
+        src/github_credentials.cpp src/github_credentials.h
         src/console_panel.cpp src/console_panel.h
     )
     target_include_directories( git_orbit PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+    target_compile_definitions( git_orbit PRIVATE GIT_ORBIT_GITHUB_CLIENT_ID="${GIT_ORBIT_GITHUB_CLIENT_ID}" )
     target_link_libraries( git_orbit
         PRIVATE orbit::core
         PRIVATE motor::platform motor::application motor::tool motor::graphics motor::math
@@ -63,7 +70,7 @@ if( GIT_ORBIT_BUILD_APP )
         endif()
         configure_file( src/version.rc.in version.rc @ONLY )
         target_sources( git_orbit PRIVATE src/github_http_win32.cpp "${CMAKE_CURRENT_BINARY_DIR}/version.rc" )
-        target_link_libraries( git_orbit PRIVATE winhttp )
+        target_link_libraries( git_orbit PRIVATE winhttp advapi32 )
     else()
         find_package( CURL 7.61 REQUIRED )
         target_sources( git_orbit PRIVATE src/github_http_curl.cpp )
@@ -101,6 +108,24 @@ if( BUILD_TESTING )
     add_executable( orbit_github_tests tests/github_test.cpp )
     target_link_libraries( orbit_github_tests PRIVATE orbit::core )
     add_test( NAME github_catalog COMMAND orbit_github_tests )
+
+    add_executable( orbit_github_device_tests tests/github_device_test.cpp )
+    target_link_libraries( orbit_github_device_tests PRIVATE orbit::core )
+    add_test( NAME github_device COMMAND orbit_github_device_tests )
+
+    add_executable( orbit_github_session_tests tests/github_session_test.cpp src/github_session.cpp )
+    target_include_directories( orbit_github_session_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+    target_link_libraries( orbit_github_session_tests PRIVATE orbit::core )
+    add_test( NAME github_session COMMAND orbit_github_session_tests )
+
+    add_executable( orbit_github_credentials_tests tests/github_credentials_test.cpp src/github_credentials.cpp )
+    target_include_directories( orbit_github_credentials_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" )
+    target_link_libraries( orbit_github_credentials_tests PRIVATE orbit::core )
+    if( WIN32 )
+        target_link_libraries( orbit_github_credentials_tests PRIVATE advapi32 )
+    endif()
+    add_test( NAME github_credentials COMMAND orbit_github_credentials_tests )
+    set_tests_properties( github_credentials PROPERTIES SKIP_RETURN_CODE 77 )
 
     add_executable( orbit_remote_tests tests/github_remotes_test.cpp )
     target_link_libraries( orbit_remote_tests PRIVATE orbit::core )
@@ -167,6 +192,6 @@ if( BUILD_TESTING )
         add_test( NAME theme_colors COMMAND orbit_color_tests )
     endif()
 
-    set_tests_properties( git_status git_pull git_push github_catalog github_remotes
+    set_tests_properties( git_status git_pull git_push github_catalog github_device github_session github_credentials github_remotes
         git_stage git_history git_files git_submodules console_commands git_terminal PROPERTIES TIMEOUT 90 )
 endif()
