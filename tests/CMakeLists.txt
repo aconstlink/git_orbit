@@ -24,6 +24,8 @@ endfunction()
 
 add_orbit_test( orbit_tests repository_scan repositories_test.cpp )
 add_orbit_test( orbit_status_tests git_status git_status_test.cpp )
+add_orbit_test( orbit_branches_tests git_branches branches_test.cpp )
+set_tests_properties( git_branches PROPERTIES TIMEOUT 180 )
 add_orbit_test( orbit_pull_tests git_pull git_pull_test.cpp )
 add_orbit_test( orbit_push_tests git_push git_push_test.cpp )
 add_orbit_test( orbit_github_tests github_catalog github_test.cpp )

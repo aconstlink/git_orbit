@@ -1,6 +1,6 @@
 # gitOrbit user guide
 
-[Navigation](#local-views) · [Changes](#review-and-commit-changes) · [History](#history) · [Pull](#pull-the-current-branch) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
+[Navigation](#local-views) · [Changes](#review-and-commit-changes) · [History](#history) · [Branches](#branches) · [Pull](#pull-the-current-branch) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
 
 ## Open a repository
 
@@ -46,9 +46,10 @@ commit draft in place.
 | Repositories | Ctrl+0 | Open the local list, scan a folder and choose a repository. |
 | Changes | Ctrl+1 | Review local changes, stage, unstage and commit. |
 | History | Ctrl+2 | Follow the commit graph and select a row or node to see the committed diff. |
+| Branches | Ctrl+4 | Inspect branches and worktree ownership, switch or clean up branches. |
 | Files | Ctrl+3 | Expand folders and select a file to read its current working copy, including local edits. The tree includes tracked files and untracked files that Git does not ignore. |
 
-In **Changes**, **History** and **Files**, the header shows the active
+In **Changes**, **History**, **Branches** and **Files**, the header shows the active
 checkout and branch. If the branch does not fit, find it in **...**.
 Click the repository name to switch between a checkout
 and its [submodules](#submodules). Open the **...** menu for **Refresh**,
@@ -61,6 +62,23 @@ You can still open **Changes** with **Ctrl+1**. Choosing **Files** or
 
 History shows up to 1 MiB per patch. Files previews regular text files up to
 1 MiB. Binary files, links and submodule folders have no text preview.
+
+## Branches
+
+Open **Branches** with **Ctrl+4**. Filter by branch name or remote. **Refresh**
+rereads the local refs, including remote-tracking branches. Run `git fetch`
+in the console when you need the latest remote state.
+
+**Merged** means the branch tip is reachable from the commit shown above
+the list. Hover over a row to see the last commit, upstream and worktree.
+Click or right-click a row to open its actions. **New branch** starts from
+the current commit. Tracking a remote branch creates a local branch and
+switches to it.
+
+Local and remote deletion have separate confirmations. gitOrbit blocks
+deletion of unmerged branches, checked-out branches and known default
+branches. For a remote deletion it checks the advertised tip and asks the
+server to delete only that revision. The server enforces its protection rules.
 
 ## Review and commit changes
 

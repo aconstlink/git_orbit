@@ -43,6 +43,7 @@ if( GIT_ORBIT_BUILD_APP )
         src/scene_camera.cpp src/scene_camera.h
         src/scene_mesh.cpp src/scene_mesh.h
         src/motor_scene.cpp src/motor_scene.h
+        src/branches_panel.cpp src/branches_panel.h
         src/files_panel.cpp src/files_panel.h
         src/panel_reader.hpp
         src/text_preview.cpp src/text_preview.h
