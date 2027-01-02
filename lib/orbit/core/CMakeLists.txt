@@ -5,6 +5,10 @@ set( sources
     typedefs.h
     repositories.h
     repositories.cpp
+    workspaces.h
+    workspaces.cpp
+    workspace_info.h
+    workspace_info.cpp
     git.h
     git.cpp
     activity.h

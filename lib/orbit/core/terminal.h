@@ -16,6 +16,9 @@ class terminal
     terminal( orbit::core::terminal const & ) = delete;
     orbit::core::terminal & operator=( orbit::core::terminal const & ) = delete;
 
+    // The desktop opts in to independent command histories and transcripts.
+    // Headless consumers can keep observing all Git operations as one stream.
+    ORBIT_CORE_API void_t select( orbit::core::path_in_t path );
     ORBIT_CORE_API void_t submit( orbit::core::repository_in_t repo, std::string_view const line );
     ORBIT_CORE_API void_t cancel();
     ORBIT_CORE_API bool_t busy() const;

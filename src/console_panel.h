@@ -1,6 +1,8 @@
 #pragma once
 
 #include <theme.h>
+#include <panel_reader.hpp>
+#include <orbit/core/workspace_info.h>
 
 #include <orbit/core/terminal.h>
 #include <orbit/core/repositories.h>
@@ -32,6 +34,10 @@ class console_panel
         return expanded_;
     }
 
+    void_t select( orbit::core::path_in_t path )
+    {
+        terminal_.select( path );
+    }
     void_t toggle();
     void_t focus();
     std::string_view last_entry() const;
@@ -47,6 +53,9 @@ class console_panel
         bool_t const allow_submit );
     static int_t history_callback( ImGuiInputTextCallbackData * const data );
 
+    bool_t confirm_submodule_command( orbit::theme_in_t theme, bool_t const submit );
+    orbit::panel_reader< orbit::core::workspace_info_t > preview_;
+    orbit::core::workspace_info_t reviewed_;
     orbit::core::terminal_t terminal_;
     orbit::core::path_t checkout_;
     std::array< char_t, 4096 > input_{};

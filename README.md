@@ -52,6 +52,7 @@ game engine and ChatGPT.
 | View | Shortcut | What to try |
 | --- | --- | --- |
 | [Repositories](docs/user-guide.md#open-a-repository) | Ctrl+0 | Filter checkouts or copy a working directory. |
+| [Workspaces](docs/user-guide.md#parallel-workspaces) | Ctrl+0 | Give each task a separate checkout with its own submodule branches. |
 | [Changes](docs/user-guide.md#review-and-commit-changes) | Ctrl+1 | Review a focused diff, Shift-click a range and stage it. |
 | [History](docs/user-guide.md#history) | Ctrl+2 | Select a commit, then toggle **3D** to follow its parents. |
 | [Files](docs/user-guide.md#local-views) | Ctrl+3 | Browse tracked and untracked files with local edits. |

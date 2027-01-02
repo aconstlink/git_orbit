@@ -23,6 +23,11 @@ class checkout_switcher
 
     void_t select( orbit::core::repository_in_t repo );
     void_t refresh();
+    void_t label_root( motor::string_in_t name )
+    {
+        if( !trail_.empty() ) trail_.front().name = name;
+    }
+    void_t enter( orbit::core::repository_in_t child );
     orbit::core::repository_t * current() noexcept
     {
         return trail_.empty() ? nullptr : &trail_.back();
@@ -42,7 +47,6 @@ class checkout_switcher
 
   private:
 
-    void_t enter( orbit::core::repository_in_t child );
     void_t ascend( std::size_t const index );
     orbit::checkout_switcher::action menu( orbit::theme_in_t theme );
 

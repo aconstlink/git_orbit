@@ -448,6 +448,7 @@ float_t orbit::workspace::draw_header( float_t const width )
                     changes_.draw_options( pretty_diff_ );
                     ImGui::Separator();
                 }
+                workspace_menu();
                 action = checkout_.actions_menu();
                 ImGui::Separator();
                 if( ImGui::MenuItem( "GitHub repositories" ) )

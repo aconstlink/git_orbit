@@ -83,12 +83,24 @@ void_t orbit::workspace::refresh()
     scan_ = orbit::core::scan_repositories(
         orbit::core::path_t( std::u8string( input.begin(), input.end() ) ) );
     github_->invalidate_local();
+    workspace_error_.clear();
     filter_.fill( 0 );
 
     auto const & repos = scan_.repositories;
     auto const * active = checkout_.root();
     auto found = active ? std::ranges::find( repos, active->path, &orbit::core::repository_t::path )
                         : repos.end();
+    // A named checkout can live outside the scanned parent directory.
+    auto const * named = active ? catalog_.find( active->path ) : nullptr;
+    if( named && found == repos.end() &&
+        std::ranges::find( repos, named->project, &orbit::core::repository_t::path ) !=
+            repos.end() )
+    {
+        auto const saved = *active;
+        select_repository( saved );
+        orbit::sort_favorites( scan_.repositories, favorites_ );
+        return;
+    }
     if( found == repos.end() )
     {
         found = std::ranges::find( repos, "git_orbit", &orbit::core::repository_t::name );
@@ -107,7 +119,9 @@ void_t orbit::workspace::refresh()
 void_t orbit::workspace::select_repository( orbit::core::repository_in_t repo )
 {
     keep_changes_open_ = false;
-    checkout_.select( repo );
+    auto named = repo;
+    if( auto const * item = catalog_.find( repo.path ) ) named.name = item->name;
+    checkout_.select( named );
     load_checkout();
 }
 
@@ -118,6 +132,7 @@ void_t orbit::workspace::load_checkout( bool_t const after_pull )
     checkout_.refresh();
     auto const * repo = checkout_.current();
     auto const root = repo ? repo->path : orbit::core::path_t{};
+    console_->select( root );
     changes_.select( root );
     history_.select( root );
     files_.select( root );
@@ -145,6 +160,93 @@ orbit::local_view orbit::workspace::visible_view() const noexcept
     return view_;
 }
 
+void_t orbit::workspace::open_workspace( orbit::workspace_target const & target )
+{
+    auto const lookup = []( orbit::core::path_in_t path ) -> orbit::core::repository_t
+    {
+        auto const result = orbit::core::scan_repositories( path );
+        if( result.repositories.size() != 1 || result.repositories.front().path != path ) return {};
+        return result.repositories.front();
+    };
+    auto parent = lookup( target.root );
+    auto child = target.module.empty()
+                     ? orbit::core::repository_t{}
+                     : lookup( target.root / orbit::workspace_path( target.module ) );
+    if( parent.path.empty() || ( !target.module.empty() && child.path.empty() ) )
+    {
+        workspace_error_ =
+            "Checkout unavailable. Check the directory or open its workspace details.";
+        navigate( orbit::local_view::repositories );
+        return;
+    }
+    workspace_error_.clear();
+    if( auto const * entry = catalog_.find( parent.path ) ) parent.name = entry->name;
+    checkout_.select( parent );
+    if( !child.path.empty() )
+    {
+        child.name = target.module;
+        checkout_.enter( child );
+    }
+    load_checkout();
+    choose_view( orbit::local_view::changes );
+}
+
+void_t orbit::workspace::workspace_menu()
+{
+    auto const path = checkout_.root()->path;
+    if( ImGui::MenuItem( "Workspace details..." ) ) workspace_dialog_.show( path, catalog_ );
+    auto const * active = catalog_.find( path );
+    auto const project = active ? active->project : path;
+    if( !std::ranges::any_of( catalog_.entries(),
+            [ & ]( orbit::named_workspace_in_t row ) { return row.project == project; } ) )
+        return;
+    if( ImGui::BeginMenu( "Switch workspace" ) )
+    {
+        if( ImGui::MenuItem( "Original checkout", nullptr, !active ) )
+            open_workspace( { project, {} } );
+        for( auto const & row : catalog_.entries() )
+        {
+            if( row.project != project ) continue;
+            ImGui::PushID( &row );
+            if( ImGui::MenuItem( row.name.c_str(), nullptr, active == &row ) )
+                open_workspace( { row.path, {} } );
+            ImGui::SetItemTooltip( "%s", orbit::workspace_text( row.path ).c_str() );
+            ImGui::PopID();
+        }
+        ImGui::EndMenu();
+    }
+}
+
+void_t orbit::workspace::workspace_row( orbit::named_workspace_in_t item )
+{
+    ImGui::PushID( &item );
+    ImGui::Indent( 44.f );
+    auto const width = std::max( 1.f, ImGui::GetContentRegionAvail().x - 86.f );
+    bool_t const active = checkout_.root() && checkout_.root()->path == item.path;
+    ImGui::BeginDisabled( busy() || console_->busy() );
+    if( ImGui::Selectable( "##workspace", active, 0, { width, 30.f } ) )
+        open_workspace( { item.path, {} } );
+    auto const p = ImGui::GetItemRectMin();
+    auto const label = orbit::fit_name( item.name, width - 12.f );
+    ImGui::GetWindowDrawList()->AddText( { p.x + 6.f, p.y + 6.f },
+        ImGui::GetColorU32( active ? theme_.accent : theme_.muted ), label.c_str() );
+    ImGui::SetItemTooltip(
+        "%s\n%s", item.name.c_str(), orbit::workspace_text( item.path ).c_str() );
+    if( ImGui::BeginPopupContextItem() )
+    {
+        if( ImGui::MenuItem( "Workspace details..." ) )
+            workspace_dialog_.show( item.path, catalog_ );
+        if( ImGui::MenuItem( "Copy working directory" ) )
+            ImGui::SetClipboardText( orbit::workspace_text( item.path ).c_str() );
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
+    if( ImGui::SmallButton( "Details" ) ) workspace_dialog_.show( item.path, catalog_ );
+    ImGui::EndDisabled();
+    ImGui::Unindent( 44.f );
+    ImGui::PopID();
+}
+
 void_t orbit::workspace::draw_list()
 {
     if( !favorites_saved_ )
@@ -154,14 +256,17 @@ void_t orbit::workspace::draw_list()
         ImGui::PopStyleColor();
     }
     if( !scan_.error.empty() ) ImGui::TextWrapped( "%s", scan_.error.c_str() );
-    if( scan_.repositories.empty() && scan_.error.empty() )
+    if( !workspace_error_.empty() )
+        ImGui::TextColored( theme_.warning, "%s", workspace_error_.c_str() );
+    if( scan_.repositories.empty() && catalog_.entries().empty() && scan_.error.empty() )
         ImGui::TextWrapped(
             "Enter a repository or a folder containing local repositories, then select Scan." );
     ImGui::PushFont( theme_.fonts.strong(), 0.f );
     ImGui::TextColored( theme_.muted, "Repositories   %zu", scan_.repositories.size() );
     ImGui::PopFont();
     ImGui::SetNextItemWidth( -1 );
-    ImGui::InputTextWithHint( "##filter", "Filter repositories", filter_.data(), filter_.size() );
+    ImGui::InputTextWithHint(
+        "##filter", "Filter repositories and workspaces", filter_.data(), filter_.size() );
 
     if( ImGui::BeginChild(
             "Results", {}, ImGuiChildFlags_None, ImGuiWindowFlags_AlwaysVerticalScrollbar ) )
@@ -174,13 +279,18 @@ void_t orbit::workspace::draw_list()
         bool_t any = false;
         orbit::core::repository_cptr_t toggle = nullptr;
 
+        auto const matches = [ & ]( motor::string_in_t name )
+        {
+            return query.empty() || !std::ranges::search( name, query, {}, lower, lower ).empty();
+        };
         for( auto const & repo : scan_.repositories )
         {
-            if( !query.empty() &&
-                std::ranges::search( repo.name, query, {}, lower, lower ).empty() )
-            {
+            if( catalog_.find( repo.path ) ) continue;
+            bool_t const parent_matches = matches( repo.name );
+            if( !parent_matches &&
+                !std::ranges::any_of( catalog_.entries(), [ & ]( orbit::named_workspace_in_t item )
+            { return item.project == repo.path && matches( item.name ); } ) )
                 continue;
-            }
 
             any = true;
             ImGui::PushID( repo.name.data(), repo.name.data() + repo.name.size() );
@@ -189,7 +299,11 @@ void_t orbit::workspace::draw_list()
             ImGui::SameLine( 0, 6.f );
             auto const pos = ImGui::GetCursorScreenPos();
             bool_t const selected = checkout_.current() && repo.path == checkout_.current()->path;
-            if( ImGui::Selectable( "##repo", selected, 0, { 0, 32 } ) )
+            auto const space = ImGui::GetContentRegionAvail().x;
+            bool_t const compact = space < 245.f;
+            float_t const row_width = std::max( 1.f, space - ( compact ? 50.f : 135.f ) );
+            ImGui::BeginDisabled( busy() || console_->busy() );
+            if( ImGui::Selectable( "##repo", selected, 0, { row_width, 32 } ) )
             {
                 if( !selected ) select_repository( repo );
                 navigate( last_detail_ );
@@ -200,7 +314,7 @@ void_t orbit::workspace::draw_list()
             draw->AddText( { pos.x + 6.f, pos.y + 8.f },
                 ImGui::GetColorU32(
                     selected ? theme_.accent : ImGui::GetStyleColorVec4( ImGuiCol_Text ) ),
-                repo.name.c_str() );
+                orbit::fit_name( repo.name, row_width - 12.f ).c_str() );
             if( selected ) ImGui::PopFont();
 
             if( ImGui::BeginPopupContextItem() )
@@ -209,6 +323,8 @@ void_t orbit::workspace::draw_list()
                     toggle = &repo;
                 ImGui::Separator();
                 ImGui::BeginDisabled( busy() || console_->busy() );
+                if( ImGui::MenuItem( "Workspaces..." ) )
+                    workspace_dialog_.show( repo.path, catalog_ );
                 if( ImGui::MenuItem( "Refresh" ) )
                 {
                     select_repository( repo );
@@ -230,7 +346,33 @@ void_t orbit::workspace::draw_list()
             {
                 ImGui::SetTooltip( "%s\n%s", repo.name.c_str(), repo.branch.c_str() );
             }
+            ImGui::SameLine();
+            if( ImGui::SmallButton( compact ? "..." : "Workspaces" ) )
+                workspace_dialog_.show( repo.path, catalog_ );
+            ImGui::SetItemTooltip( "Create, register or inspect a workspace" );
+            ImGui::EndDisabled();
             ImGui::PopID();
+            for( auto const & item : catalog_.entries() )
+                if( item.project == repo.path && ( parent_matches || matches( item.name ) ) )
+                    workspace_row( item );
+        }
+        // Saved checkouts are still reachable after scanning another folder.
+        orbit::core::path_t previous;
+        for( auto const & item : catalog_.entries() )
+        {
+            if( std::ranges::find( scan_.repositories, item.project,
+                    &orbit::core::repository_t::path ) != scan_.repositories.end() )
+                continue;
+            auto const project = orbit::workspace_text( item.project.filename() );
+            if( !matches( item.name ) && !matches( project ) ) continue;
+            if( previous != item.project )
+            {
+                previous = item.project;
+                ImGui::TextDisabled( "%s", project.c_str() );
+                ImGui::SetItemTooltip( "%s", orbit::workspace_text( item.project ).c_str() );
+            }
+            any = true;
+            workspace_row( item );
         }
         // Reorder only after the row loop. The active checkout is tracked by path.
         if( toggle )
@@ -380,7 +522,11 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
                 auto & repos = scan_.repositories;
                 auto const row =
                     std::ranges::find( repos, repo->path, &orbit::core::repository_t::path );
-                if( row != repos.end() ) *row = *repo;
+                if( row != repos.end() )
+                {
+                    row->branch = repo->branch;
+                    row->detached = repo->detached;
+                }
             }
             if( !result->clean() ) keep_changes_open_ = false;
             changes_.update( std::move( *result ) );
@@ -444,6 +590,15 @@ void_t orbit::workspace::draw( orbit::scene_renderer_in_t render )
         ImGui::SetCursorPos( { 0, header_height } );
         bool_t const settings = draw_navigation( width );
         draw_settings( width, settings );
+        auto const count = catalog_.entries().size();
+        if( auto target = workspace_dialog_.draw( theme_, catalog_ ); !target.root.empty() )
+            open_workspace( target );
+        if( count != catalog_.entries().size() && checkout_.root() )
+        {
+            auto const & path = checkout_.root()->path;
+            auto const * entry = catalog_.find( path );
+            checkout_.label_root( entry ? entry->name : utf8( path.filename() ) );
+        }
     }
     ImGui::End();
     ImGui::PopFont();
