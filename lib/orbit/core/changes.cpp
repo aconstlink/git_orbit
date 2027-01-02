@@ -225,9 +225,11 @@ bool_t orbit::core::can_commit( orbit::core::status_in_t reviewed, std::string_v
            message.find_first_not_of( " \t\r\n\v\f" ) != message.npos;
 }
 
-orbit::core::git_result_t orbit::core::commit_index(
-    orbit::core::path_in_t root, orbit::core::status_in_t reviewed, motor::string_in_t message )
+orbit::core::git_result_t orbit::core::commit_index( orbit::core::path_in_t root,
+    orbit::core::status_in_t reviewed, motor::string_in_t message, bool_t const allow_detached )
 {
+    if( reviewed.detached && !allow_detached )
+        return failure( "Choose a branch or explicitly confirm a detached commit." );
     if( !orbit::core::can_commit( reviewed, message ) )
     {
         return failure( "Resolve conflicts, stage changes and enter a commit message first." );

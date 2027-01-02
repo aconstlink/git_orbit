@@ -291,6 +291,11 @@ void_t orbit::workspace::draw_details( orbit::scene_renderer_in_t render )
             checkout_.refresh();
             loader_->request( repo->path );
         }
+        else if( auto owner = changes_.take_worktree(); !owner.path.empty() )
+        {
+            select_repository( owner );
+            keep_changes_open_ = true;
+        }
         break;
     }
 }

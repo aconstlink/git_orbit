@@ -41,7 +41,7 @@ bool_t action_link( char_cptr_t const label, char_cptr_t const compact, float_t 
 }
 
 // Give the destination priority over the editor title in a narrow checkout.
-void_t draw_commit_destination( orbit::theme_in_t theme, orbit::core::status_in_t status )
+bool_t draw_commit_destination( orbit::theme_in_t theme, orbit::core::status_in_t status )
 {
     auto const left = ImGui::GetCursorPosX();
     auto const width = ImGui::GetContentRegionAvail().x;
@@ -53,16 +53,25 @@ void_t draw_commit_destination( orbit::theme_in_t theme, orbit::core::status_in_
         ImGui::SameLine();
     }
     ImGui::SetCursorPosX( left + std::max( 0.f, offset ) );
-    ImGui::TextColored( status.detached ? theme.warning : theme.muted, "%s", label.c_str() );
+    bool_t clicked = false;
+    if( status.detached )
+    {
+        ImGui::PushStyleColor( ImGuiCol_TextLink, theme.warning );
+        clicked = ImGui::TextLink( label.c_str() );
+        ImGui::PopStyleColor();
+    }
+    else
+        ImGui::TextColored( theme.muted, "%s", label.c_str() );
     if( ImGui::BeginItemTooltip() )
     {
         ImGui::PushTextWrapPos( ImGui::GetFontSize() * 32.f );
         ImGui::TextUnformatted( status.detached ? "Detached HEAD" : "Current branch" );
         ImGui::TextUnformatted( status.detached ? status.head.c_str() : status.branch.c_str() );
-        if( status.detached ) ImGui::TextUnformatted( "A commit here will not advance a branch." );
+        if( status.detached ) ImGui::TextUnformatted( "Click to choose or create a branch." );
         ImGui::PopTextWrapPos();
         ImGui::EndTooltip();
     }
+    return clicked;
 }
 
 // Keep the end of long paths visible. A filename can contain literal ImGui ID markers.
@@ -130,6 +139,8 @@ void_t orbit::changes_panel::select( orbit::core::path_in_t root )
 void_t orbit::changes_panel::update( orbit::core::status_rref_t status )
 {
     invalidate_diff();
+    if( !status.detached && status.error.empty() && !status.branch.empty() )
+        last_branch_[ root_ ] = status.branch;
     status_ = std::make_shared< orbit::core::status_t >( std::move( status ) );
     for( auto * const side : { &staged_, &worktree_ } )
     {
@@ -159,7 +170,12 @@ void_t orbit::changes_panel::update( orbit::core::status_rref_t status )
         selected_kind_ = *found;
 }
 
-void_t orbit::changes_panel::start( action const operation )
+orbit::core::repository_t orbit::changes_panel::take_worktree()
+{
+    return std::exchange( open_worktree_, {} );
+}
+
+void_t orbit::changes_panel::start( action const operation, bool_t const allow_detached )
 {
     if( busy() ) return;
 
@@ -180,12 +196,12 @@ void_t orbit::changes_panel::start( action const operation )
 
     // Capture a stable snapshot. Writes run to completion even if the app closes.
     pending_ = std::async( std::launch::async,
-        [ root = root_, reviewed = status_, operation, message = std::move( message ),
-            files = std::move( files ) ]()
+        [ root = root_, reviewed = status_, operation, allow_detached,
+            message = std::move( message ), files = std::move( files ) ]()
     {
         if( operation == action::commit )
         {
-            return orbit::core::commit_index( root, *reviewed, message );
+            return orbit::core::commit_index( root, *reviewed, message, allow_detached );
         }
         if( operation == action::stage ) return orbit::core::stage_files( root, *reviewed, files );
         return orbit::core::unstage_files( root, *reviewed, files );
@@ -226,6 +242,8 @@ bool_t orbit::changes_panel::finish()
     {
         staged_ = {};
     }
+    else if( operation_ == action::recover )
+        notice_ = "Branch attached. Review the destination before committing.";
     else if( operation_ == action::commit )
     {
         drafts_[ root_ ].fill( 0 );
@@ -565,7 +583,8 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
         origin, { origin.x + available, origin.y }, ImGui::GetColorU32( ImGuiCol_Border ) );
     ImGui::SetCursorScreenPos( { origin.x + 3.f, origin.y + 14.f } );
     ImGui::PushFont( theme.fonts.strong(), 19.f );
-    draw_commit_destination( theme, *status_ );
+    if( draw_commit_destination( theme, *status_ ) )
+        recovery_.open( root_, last_branch_[ root_ ], false );
 
     // Working tree checks take priority. Staged checks only control Unstage.
     bool_t const stage = !worktree_.marked.empty();
@@ -607,12 +626,37 @@ void_t orbit::changes_panel::draw_editor( orbit::theme_in_t theme )
     ImGui::PushFont( theme.fonts.strong(), 19.f );
     ImGui::BeginDisabled( !stage && !allow_commit );
     if( ImGui::Button( label.c_str(), { button_width, height } ) )
-        start( stage ? action::stage : action::commit );
+    {
+        if( !stage && status_->detached )
+            recovery_.open( root_, last_branch_[ root_ ], true );
+        else
+            start( stage ? action::stage : action::commit );
+    }
     ImGui::EndDisabled();
     ImGui::PopFont();
     orbit::theme::pop_action();
     ImGui::SetItemTooltip( stage ? "Stage checked working tree files"
                                  : "Commit all staged changes, including unchecked files" );
+
+    auto const decision = recovery_.draw( theme, *status_ );
+    switch( decision )
+    {
+    case orbit::head_recovery::choice::create:
+    case orbit::head_recovery::choice::attach:
+        operation_ = action::recover;
+        notice_.clear();
+        invalidate_diff();
+        pending_ = recovery_.start( decision );
+        break;
+    case orbit::head_recovery::choice::open_worktree:
+        open_worktree_ = recovery_.worktree();
+        break;
+    case orbit::head_recovery::choice::commit:
+        start( action::commit, true );
+        break;
+    case orbit::head_recovery::choice::none:
+        break;
+    }
 
     if( !menu ) return;
     ImGui::SameLine( 0, gap );
@@ -688,7 +732,9 @@ bool_t orbit::changes_panel::draw( orbit::theme_in_t theme, bool_ref_t pretty )
         ImGui::TextColored( theme.warning, "Resolve all conflicts before committing." );
     if( busy() )
     {
-        ImGui::TextDisabled( operation_ == action::commit ? "Committing..." : "Updating index..." );
+        ImGui::TextDisabled( "%s", operation_ == action::commit    ? "Committing..."
+                                   : operation_ == action::recover ? "Attaching branch..."
+                                                                   : "Updating index..." );
     }
 
     ImGui::BeginDisabled( busy() );
