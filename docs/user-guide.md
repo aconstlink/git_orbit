@@ -89,6 +89,10 @@ truncated previews.
 
 ### Stage, unstage and commit
 
+The label above the action button shows which branch will receive the commit
+in the selected checkout. Hover over the label to see the full name.
+**Detached HEAD** and a short commit ID indicate that no branch is checked out.
+
 1. Each section shows its file count. **Staged** compares HEAD with the
    index. **Working tree** shows unstaged changes relative to the index.
    Untracked files carry a **New** label and are compared with an empty file.

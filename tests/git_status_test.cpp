@@ -69,6 +69,9 @@ void_t test_status( orbit::core::path_in_t root )
     git( root, { "init", "--quiet", "--template=" } );
     auto const unborn = orbit::core::read_status( root );
     check( unborn.error.empty() && unborn.clean(), "An empty repository must be clean" );
+    check( !unborn.detached && unborn.head.empty() &&
+               unborn.branch + "\n" == git( root, { "symbolic-ref", "--short", "HEAD" } ),
+        "A branch without a first commit is still a named destination" );
 
     write_file( root / "tracked file.txt", "original\n" );
     write_file( root / "old.txt", "rename me\n" );
@@ -210,8 +213,22 @@ void_t test_changes( orbit::core::path_in_t root )
                unstaged.output.find( "+working edit" ) != unstaged.output.npos,
         "Worktree diff compares against the index" );
 
-    // Only the staged bytes change. The list of paths and status codes stays the same.
+    // An external branch switch can leave both the commit and the entire index unchanged.
     auto const head = git( root, { "rev-parse", "HEAD" } );
+    auto const index = git( root, { "ls-files", "--stage" } );
+    git( root, { "switch", "--quiet", "-c", "review/other" } );
+    auto const switched = orbit::core::read_status( root );
+    check( switched.error.empty() && !switched.detached && switched.branch == "review/other" &&
+               switched.head == status.head && git( root, { "ls-files", "--stage" } ) == index,
+        "The new destination has the same HEAD and staged content" );
+    auto const wrong_branch = orbit::core::commit_index( root, status, "Wrong branch" );
+    check( wrong_branch.exit_code != 0 && !wrong_branch.error.empty() &&
+               git( root, { "rev-parse", "HEAD" } ) == head &&
+               git( root, { "ls-files", "--stage" } ) == index,
+        "Reject a changed destination without committing or changing the index" );
+    status = switched;
+
+    // Only the staged bytes change. The list of paths and status codes stays the same.
     write_file( sibling, "new external edit\n" );
     git( root, { "add", "--", other } );
     auto const stale = orbit::core::commit_index( root, status, "Stale review" );
@@ -245,9 +262,10 @@ void_t test_changes( orbit::core::path_in_t root )
 
     git( root, { "switch", "--detach", "--quiet" } );
     auto const detached = orbit::core::read_status( root );
-    check(
-        detached.detached && detached.branch == git( root, { "rev-parse", "HEAD" } ).substr( 0, 7 ),
-        "A refresh updates the displayed detached HEAD" );
+    check( detached.error.empty() && detached.detached &&
+               detached.head + "\n" == git( root, { "rev-parse", "HEAD" } ) &&
+               detached.branch == detached.head.substr( 0, 7 ),
+        "A detached checkout supplies the short ID for display and the full ID for hover" );
 }
 
 void_t test_switch()

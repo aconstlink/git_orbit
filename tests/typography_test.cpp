@@ -1,3 +1,4 @@
+#include <commit_destination.hpp>
 #include <typography.h>
 
 #include <cmath>
@@ -39,6 +40,21 @@ void_t check_labels( ImFont * const font )
     }
     if( !orbit::fit_name( name, width - 1.f ).ends_with( "nderung" ) )
         throw std::runtime_error( "Lost the end of a long name" );
+
+    orbit::core::status_t status;
+    status.branch = name;
+    if( orbit::fit_commit_destination( status, 1000.f ) != "Branch  " + name )
+        throw std::runtime_error( "A first commit must show the branch name" );
+    auto const compact = orbit::fit_commit_destination( status, width );
+    if( !compact.starts_with( "Branch  " ) || !compact.ends_with( "nderung" ) ||
+        ImGui::CalcTextSize( compact.c_str() ).x > width )
+        throw std::runtime_error( "A long destination must fit and retain its suffix" );
+    status.detached = true;
+    status.branch = "123abcd";
+    if( orbit::fit_commit_destination( status, 1000.f ) != "Detached HEAD  123abcd" ||
+        orbit::fit_commit_destination( status, ImGui::CalcTextSize( "Detached HEAD" ).x ) !=
+            "Detached HEAD" )
+        throw std::runtime_error( "Show a detached warning without abbreviating the short ID" );
     ImGui::PopFont();
 }
 
