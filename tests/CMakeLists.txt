@@ -58,6 +58,8 @@ add_orbit_test( orbit_favorites_tests favorites favorites_test.cpp ../src/favori
 add_orbit_test( orbit_theme_tests theme_preference theme_preference_test.cpp ../src/theme_preference.cpp )
 
 if( GIT_ORBIT_BUILD_APP )
+    add_orbit_test( orbit_modal_tests modal_dpi modal_test.cpp ../src/modal.hpp )
+    target_link_libraries( orbit_modal_tests PRIVATE imgui )
     add_orbit_test( orbit_typography_tests typography typography_test.cpp ../src/typography.cpp )
     target_link_libraries( orbit_typography_tests PRIVATE imgui )
     add_orbit_test( orbit_color_tests theme_colors theme_colors_test.cpp ../src/theme.cpp )

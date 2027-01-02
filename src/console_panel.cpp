@@ -1,4 +1,5 @@
 #include <console_panel.h>
+#include <modal.hpp>
 #include <orbit/core/console.h>
 
 #include <imgui.h>
@@ -255,8 +256,7 @@ bool_t orbit::console_panel::confirm_submodule_command(
     auto const size = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowSize(
         { std::min( size.x - 24.f, 590.f ), std::min( size.y - 24.f, 435.f ) } );
-    if( !ImGui::BeginPopupModal(
-            title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings ) )
+    if( !orbit::begin_modal( title, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings ) )
         return false;
 
     if( auto value = preview_.take() ) reviewed_ = std::move( *value );

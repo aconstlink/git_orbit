@@ -1,4 +1,5 @@
 #include <push_panel.h>
+#include <modal.hpp>
 
 #include <imgui.h>
 
@@ -240,8 +241,7 @@ void_t orbit::push_panel::confirm( orbit::theme_in_t theme )
     ImGui::SetNextWindowPos(
         { size.x * 0.5f, size.y * 0.5f }, ImGuiCond_Appearing, { 0.5f, 0.5f } );
     ImGui::SetNextWindowSize( { std::min( 480.f, size.x * 0.92f ), 0 } );
-    if( !ImGui::BeginPopupModal( "Confirm push", nullptr, ImGuiWindowFlags_AlwaysAutoResize ) )
-        return;
+    if( !orbit::begin_modal( "Confirm push", ImGuiWindowFlags_AlwaysAutoResize ) ) return;
 
     ImGui::TextColored( theme.accent, "Publish local branch" );
     target( preview_ );

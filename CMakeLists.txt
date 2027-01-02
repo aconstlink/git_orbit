@@ -48,7 +48,7 @@ if( GIT_ORBIT_BUILD_APP )
         src/motor_scene.cpp src/motor_scene.h
         src/branches_panel.cpp src/branches_panel.h
         src/files_panel.cpp src/files_panel.h
-        src/panel_reader.hpp
+        src/panel_reader.hpp src/modal.hpp
         src/text_preview.cpp src/text_preview.h
         src/patch_preview.cpp src/patch_preview.h
         src/pretty_diff.cpp src/pretty_diff.h
