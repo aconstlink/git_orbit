@@ -16,6 +16,7 @@ using namespace motor::core::types;
 struct line_reader
 {
     orbit::core::detail::transcript_ref_t transcript;
+    orbit::core::path_in_t path;
     motor::string_t prefix;
     motor::string_t pending;
     bool_t oversized = false;
@@ -23,9 +24,9 @@ struct line_reader
     void_t flush()
     {
         if( oversized )
-            transcript.write( prefix + "[long line omitted]" );
+            transcript.write( path, prefix + "[long line omitted]" );
         else if( !pending.empty() )
-            transcript.write( prefix + orbit::core::safe_console_text( pending ) );
+            transcript.write( path, prefix + orbit::core::safe_console_text( pending ) );
         pending.clear();
         oversized = false;
     }
@@ -48,8 +49,14 @@ struct line_reader
 struct orbit::core::terminal::state
 {
     std::shared_ptr< orbit::core::detail::transcript_t > log = orbit::core::detail::watch_git();
-    motor::string_t text;
-    motor::vector< motor::string_t > history;
+    struct buffer
+    {
+        motor::string_t text;
+        motor::vector< motor::string_t > history;
+    };
+    motor::map< orbit::core::path_t, buffer > buffers;
+    orbit::core::path_t selected;
+    bool_t scoped = false;
     orbit::core::path_t root;
     std::stop_source stop;
     std::future< void_t > job;
@@ -63,26 +70,35 @@ orbit::core::terminal::~terminal()
     if( busy() ) state_->job.wait();
 }
 
+void_t orbit::core::terminal::select( orbit::core::path_in_t path )
+{
+    state_->scoped = true;
+    state_->log->scope_by_checkout();
+    state_->selected = path;
+}
+
 void_t orbit::core::terminal::submit(
     orbit::core::repository_in_t repo, std::string_view const line )
 {
     if( busy() || repo.path.empty() ) return;
+    if( state_->scoped && state_->selected != repo.path ) return;
     auto command = orbit::core::parse_console_command( line );
     auto const tag = orbit::core::detail::checkout_label( repo.path );
     auto & session = *state_;
     if( !command.error.empty() )
     {
-        session.log->write( tag + "! " + command.error );
+        session.log->write( repo.path, tag + "! " + command.error );
         return;
     }
 
+    auto & commands = session.buffers[ session.selected ].history;
     auto const input = orbit::core::safe_console_text( line );
-    if( session.history.empty() || session.history.back() != input )
+    if( commands.empty() || commands.back() != input )
     {
-        if( session.history.size() >= 100 ) session.history.erase( session.history.begin() );
-        session.history.push_back( input );
+        if( commands.size() >= 100 ) commands.erase( commands.begin() );
+        commands.push_back( input );
     }
-    session.log->write( tag + "$ " + input );
+    session.log->write( repo.path, tag + "$ " + input );
     session.root = repo.path;
     session.stop = std::stop_source{};
     session.job = std::async( std::launch::async,
@@ -90,16 +106,16 @@ void_t orbit::core::terminal::submit(
             args = std::move( command.arguments ) ]() mutable
     {
         args.insert( args.begin(), { "--git-dir=.git", "--work-tree=.", "--no-pager" } );
-        line_reader output{ *log, tag + "  ", {} };
-        line_reader error{ *log, tag + "! ", {} };
+        line_reader output{ *log, root, tag + "  ", {} };
+        line_reader error{ *log, root, tag + "! ", {} };
         auto const result = orbit::core::stream_git( root, args,
             [ & ]( bool_t const is_error, std::string_view const chunk )
         { ( is_error ? error : output ).append( chunk ); }, stop );
         output.flush();
         error.flush();
         if( !result.error.empty() )
-            log->write( tag + "! " + orbit::core::safe_console_text( result.error ) );
-        log->write( tag + "[exit " + motor::to_string( result.exit_code ) + "]" );
+            log->write( root, tag + "! " + orbit::core::safe_console_text( result.error ) );
+        log->write( root, tag + "[exit " + motor::to_string( result.exit_code ) + "]" );
     } );
 }
 
@@ -124,27 +140,28 @@ orbit::core::path_t orbit::core::terminal::poll()
             session.job.get();
         } catch( std::exception const & )
         {
-            session.log->write(
+            session.log->write( session.root,
                 orbit::core::detail::checkout_label( session.root ) + "! Git command failed." );
         }
         completed = std::exchange( session.root, {} );
     }
-    session.log->drain( session.text );
+    session.log->drain( session.selected, session.buffers[ session.selected ].text );
     return completed;
 }
 
 motor::string_in_t orbit::core::terminal::text() const
 {
-    return state_->text;
+    return state_->buffers[ state_->selected ].text;
 }
 
 motor::vector< motor::string_t > const & orbit::core::terminal::history() const
 {
-    return state_->history;
+    return state_->buffers[ state_->selected ].history;
 }
 
 void_t orbit::core::terminal::clear()
 {
-    state_->log->drain( state_->text );
-    state_->text.clear();
+    auto & text = state_->buffers[ state_->selected ].text;
+    state_->log->drain( state_->selected, text );
+    text.clear();
 }

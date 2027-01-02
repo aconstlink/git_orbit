@@ -127,9 +127,25 @@ void_t orbit::changes_panel::select( orbit::core::path_in_t root )
     invalidate_diff();
     if( root_ != root )
     {
-        selected_path_.clear();
-        staged_ = {};
-        worktree_ = {};
+        // Restore only this checkout's selection. update() validates the
+        // selected paths against its new status before any actions are enabled.
+        if( !root_.empty() )
+            selections_[ root_ ] = { std::move( staged_ ), std::move( worktree_ ), selected_kind_,
+                std::move( selected_path_ ) };
+        auto saved = selections_.extract( root );
+        if( saved.empty() )
+        {
+            staged_ = {};
+            worktree_ = {};
+            selected_path_.clear();
+        }
+        else
+        {
+            staged_ = std::move( saved.mapped().staged );
+            worktree_ = std::move( saved.mapped().worktree );
+            selected_kind_ = saved.mapped().kind;
+            selected_path_ = std::move( saved.mapped().path );
+        }
     }
     root_ = root;
     status_.reset();

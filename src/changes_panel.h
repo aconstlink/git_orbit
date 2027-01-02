@@ -88,6 +88,14 @@ class changes_panel
     motor::string_t notice_;
     bool_t failed_ = false;
 
+    struct checkout_selection
+    {
+        selection staged;
+        selection worktree;
+        orbit::core::change_kind kind = orbit::core::change_kind::staged;
+        motor::string_t path;
+    };
+    motor::map< orbit::core::path_t, checkout_selection > selections_;
     selection staged_;
     selection worktree_;
     bool_t show_diff_ = true;

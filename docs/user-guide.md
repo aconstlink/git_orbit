@@ -1,6 +1,6 @@
 # gitOrbit user guide
 
-[Navigation](#local-views) · [Changes](#review-and-commit-changes) · [History](#history) · [Branches](#branches) · [Pull](#pull-the-current-branch) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
+[Navigation](#local-views) · [Workspaces](#parallel-workspaces) · [Changes](#review-and-commit-changes) · [History](#history) · [Branches](#branches) · [Pull](#pull-the-current-branch) · [3D](#explore-commits-in-3d) · [Submodules](#submodules) · [Push](#preview-and-push-a-branch) · [GitHub](#github-repositories) · [Console](#git-console) · [Appearance](#appearance)
 
 ## Open a repository
 
@@ -25,6 +25,67 @@ siblings. Pass a path to start in a specific folder.
 ```powershell
 .\gitOrbit.exe "D:\Projects"
 ```
+
+## Parallel workspaces
+
+Use a separate working directory for each task. For example, open two
+coding sessions in `Rendering` and `Network`. Each directory has its own
+Git index and checked-out files. Launch your IDE in the matching folder
+and configure a separate build there with `cmake -S . -B build`.
+
+1. Press **Ctrl+0**, choose **Local** and select **Workspaces** beside the
+   source repository. On narrow screens use **...** or the context menu.
+2. Choose **Register existing** to name a checkout you already have.
+   Enter its absolute path. Registration leaves the checkout untouched.
+3. To create one, choose **New workspace**, give it a name and enter an
+   absolute path to a new or empty directory outside existing checkouts.
+   Keep **Independent clone** for separate refs and configuration, or choose
+   **Linked worktree** to share Git objects, branches and configuration.
+4. Type an existing local branch or select **New branch** and enter its
+   name. A new parent branch starts at the source's committed HEAD.
+   For each direct module, leave the field blank for the commit recorded
+   by the selected parent branch, select an existing local branch by name,
+   or start a new branch at that pin. Nested dependencies stay pinned.
+5. Choose **Create workspace**. Open **Changes** for the parent or a
+   submodule. Use **Copy path** to open that exact checkout in another tool.
+
+Workspace names and paths are stored in `workspaces.tsv` in the
+[settings folder](#appearance). If saving fails, the checkout stays on
+disk and you can register it later. Filter by repository or workspace
+name in **Repositories**. Select the indented row or use the header's
+**... → Switch workspace** menu. Each checkout has separate commit drafts,
+Changes selections, console history and output for this session. Switching
+never checks out a different branch or runs a submodule update.
+
+**Workspace details** compares each direct submodule's **Parent** commit
+(recorded in HEAD), **Index** commit (what the next parent commit would
+record) and **Checkout** commit (the actual module HEAD). Hover for the
+full ID. **Modified** indicates changes inside the module. To advance a pin,
+commit the module first, then explicitly stage its path in the parent.
+
+### Setup and recovery
+
+- Setup uses committed local data. Initialize all source dependencies first.
+  Full local repositories are required for creation. Fetch missing commits
+  in the source before retrying. Uncommitted files and local settings stay
+  in the original checkout. Independent clones retain a supported, single
+  credential-free origin with matching fetch and push URLs when possible.
+  Check the remote and upstream before the first push.
+- A linked workspace gets a separate worktree for the parent and each
+  module. A branch can only be in use once per repository. Open the reported
+  owner or choose a different branch. **Recursive submodule updates can break
+  the original checkout** by rewriting shared worktree settings. Deinitializing
+  a module can unregister it in other worktrees. Prefer independent clones
+  when managing submodules. The built-in console shows a review before
+  direct submodule update and configuration commands. External tools can
+  still modify shared settings.
+- If creation stops partway through, inspect the reported folder and
+  branches. Register a usable checkout, finish setup manually or choose a
+  fresh destination. gitOrbit never forces cleanup of a partial checkout.
+- **Details → Forget workspace** removes only the saved entry. Files,
+  branches, build output and Git's worktree registrations remain on disk.
+  The folder can still appear in a normal repository scan. Git may refuse
+  to move or remove worktrees containing submodules.
 
 ## Local views
 
@@ -315,7 +376,7 @@ or **Clear** to clear the display. **Follow** keeps the newest output visible.
 executed and cancellation cannot undo them.
 
 The console keeps up to 100 input history entries and a bounded transcript
-in memory. It filters common credential patterns, but arbitrary file and
+per checkout in memory. It filters common credential patterns, but arbitrary file and
 commit contents can still contain secrets. Use Git's configured credential
 helper and review console output before sharing it.
 

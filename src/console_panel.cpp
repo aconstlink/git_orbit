@@ -1,9 +1,12 @@
 #include <console_panel.h>
+#include <orbit/core/console.h>
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <string_view>
+#include <iterator>
+#include <utility>
 
 namespace
 {
@@ -214,7 +217,7 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
     ImGui::BeginDisabled( !can_run || !input_[ 0 ] );
     bool_t const run = ImGui::Button( "Run", { run_width, 0 } );
     ImGui::EndDisabled();
-    if( ( enter || run ) && can_run && input_[ 0 ] )
+    if( confirm_submodule_command( theme, ( enter || run ) && can_run && input_[ 0 ] ) && can_run )
     {
         terminal_.submit( *repo, input_.data() );
         input_.fill( 0 );
@@ -223,6 +226,93 @@ void_t orbit::console_panel::draw_prompt( orbit::theme_in_t theme,
         follow_ = true;
         focus_ = true;
     }
+}
+
+bool_t orbit::console_panel::confirm_submodule_command(
+    orbit::theme_in_t theme, bool_t const submit )
+{
+    constexpr char_cptr_t title = "Review submodule command";
+    if( submit )
+    {
+        auto const command = orbit::core::parse_console_command( input_.data() );
+        auto const & args = command.arguments;
+        auto verb = std::ranges::find_if(
+            args, []( motor::string_in_t arg ) { return !arg.starts_with( '-' ); } );
+        if( verb == args.end() || *verb != "submodule" ) return true;
+        auto operation = std::find_if( std::next( verb ), args.end(),
+            []( motor::string_in_t arg ) { return !arg.starts_with( '-' ); } );
+        if( operation == args.end() ||
+            ( *operation != "update" && *operation != "deinit" && *operation != "sync" &&
+                *operation != "set-branch" && *operation != "set-url" && *operation != "init" ) )
+            return true;
+
+        reviewed_ = {};
+        preview_.request( [ path = checkout_ ]( std::stop_token const & stop )
+        { return orbit::core::inspect_workspace( path, stop ); } );
+        ImGui::OpenPopup( title );
+    }
+    if( !ImGui::IsPopupOpen( title ) ) return false;
+    auto const size = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowSize(
+        { std::min( size.x - 24.f, 590.f ), std::min( size.y - 24.f, 435.f ) } );
+    if( !ImGui::BeginPopupModal(
+            title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings ) )
+        return false;
+
+    if( auto value = preview_.take() ) reviewed_ = std::move( *value );
+    if( ImGui::BeginChild( "Submodule preview", { 0.f, -ImGui::GetFrameHeightWithSpacing() } ) )
+    {
+        ImGui::TextWrapped( "%s", input_.data() );
+        ImGui::Separator();
+        if( preview_.busy() )
+            ImGui::TextDisabled( "Reading submodules..." );
+        else if( !reviewed_.error.empty() )
+            ImGui::TextWrapped( "%s", reviewed_.error.c_str() );
+        else
+        {
+            if( reviewed_.shared ||
+                std::ranges::any_of( reviewed_.modules, &orbit::core::module_info_t::shared ) )
+            {
+                ImGui::PushStyleColor( ImGuiCol_Text, theme.warning );
+                ImGui::TextWrapped( "Shared Git settings. Updating or unregistering modules can "
+                                    "break another worktree, including the original checkout." );
+                ImGui::PopStyleColor();
+            }
+            ImGui::TextWrapped( "The default update checks out the index commit and may detach a "
+                                "branch. Other update modes and recursive operations may affect "
+                                "different commits or nested modules." );
+            ImGui::SeparatorText( "Direct submodules" );
+            for( auto const & item : reviewed_.modules )
+            {
+                ImGui::TextWrapped( "%s   %s%s", item.path.c_str(),
+                    item.branch.empty() ? ( item.actual.empty() ? "Unavailable" : "Detached HEAD" )
+                                        : item.branch.c_str(),
+                    item.dirty ? "   Modified" : "" );
+                ImGui::TextWrapped(
+                    "Checkout  %s", item.actual.empty() ? "-" : item.actual.c_str() );
+                ImGui::TextWrapped( "Index  %s", item.staged.empty() ? "-" : item.staged.c_str() );
+                if( !item.error.empty() ) ImGui::TextWrapped( "%s", item.error.c_str() );
+            }
+        }
+    }
+    ImGui::EndChild();
+    bool_t run = false;
+    if( ImGui::Button( "Cancel" ) || ImGui::IsKeyPressed( ImGuiKey_Escape ) )
+    {
+        preview_.cancel();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(
+        preview_.busy() || reviewed_.root != checkout_ || !reviewed_.error.empty() );
+    if( ImGui::Button( "Run command" ) )
+    {
+        run = true;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::EndPopup();
+    return run;
 }
 
 void_t orbit::console_panel::draw( orbit::theme_in_t theme,

@@ -98,23 +98,33 @@ motor::string_t orbit::core::detail::checkout_label( orbit::core::path_in_t root
     return "[" + orbit::core::safe_console_text( result ) + "] ";
 }
 
-void_t orbit::core::detail::transcript::write( motor::string_in_t line )
+void_t orbit::core::detail::transcript::scope_by_checkout()
 {
     std::lock_guard lock( mutex_ );
-    if( line.size() > 65536 )
-        pending_ += "[long line omitted]";
-    else
-        pending_ += line;
-    pending_ += '\n';
-    trim( pending_ );
+    scoped_ = true;
 }
 
-void_t orbit::core::detail::transcript::drain( motor::string_ref_t destination )
+void_t orbit::core::detail::transcript::write(
+    orbit::core::path_in_t path, motor::string_in_t line )
 {
     std::lock_guard lock( mutex_ );
-    if( pending_.empty() ) return;
-    destination += pending_;
-    pending_.clear();
+    auto & pending = pending_[ scoped_ ? path : orbit::core::path_t{} ];
+    if( line.size() > 65536 )
+        pending += "[long line omitted]";
+    else
+        pending += line;
+    pending += '\n';
+    trim( pending );
+}
+
+void_t orbit::core::detail::transcript::drain(
+    orbit::core::path_in_t path, motor::string_ref_t destination )
+{
+    std::lock_guard lock( mutex_ );
+    auto const it = pending_.find( path );
+    if( it == pending_.end() ) return;
+    destination += it->second;
+    pending_.erase( it );
     trim( destination );
 }
 
@@ -143,8 +153,9 @@ orbit::core::git_result_t orbit::core::run_git( orbit::core::path_in_t working_d
         // a credential-bearing URL, file contents or binary porcelain records.
         auto const outcome = stop.stop_requested() ? motor::string_t( "cancelled" )
                                                    : "exit " + motor::to_string( status.exit_code );
-        log->write( orbit::core::detail::checkout_label( working_directory ) + "UI  " +
-                    display_command( arguments ) + "  [" + outcome + "]" );
+        log->write( working_directory, orbit::core::detail::checkout_label( working_directory ) +
+                                           "UI  " + display_command( arguments ) + "  [" + outcome +
+                                           "]" );
     }
     if( status.exit_code < 0 ) return status;
     result.exit_code = status.exit_code;

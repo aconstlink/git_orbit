@@ -218,6 +218,25 @@ int_t main()
         test_ui( terminal, second.path );
         test_privacy( terminal, first );
         test_cancellation( first.path );
+
+        terminal.select( first.path );
+        terminal.submit( first, "git branch --show-current" );
+        terminal.select( second.path );
+        finish( terminal, first.path );
+        check( terminal.text().empty() && terminal.history().empty(),
+            "No command or late output from a different workspace" );
+        terminal.submit( first, "git add -- two.txt" );
+        check( !terminal.busy(), "Refuse a stale prompt after switching" );
+        orbit::core::read_status( second.path );
+        terminal.poll();
+        check( terminal.text().find( "[beta] UI" ) != motor::string_t::npos,
+            "Log UI actions for the active checkout" );
+        terminal.select( first.path );
+        terminal.poll();
+        check( terminal.history().size() == 1 &&
+                   terminal.text().find( "[alpha] $ git branch" ) != motor::string_t::npos &&
+                   terminal.text().find( "[beta]" ) == motor::string_t::npos,
+            "Restore the checkout's own command and output" );
     } catch( std::exception const & error )
     {
         std::cerr << error.what() << '\n';

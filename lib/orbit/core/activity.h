@@ -2,6 +2,7 @@
 
 #include <orbit/core/git.h>
 
+#include <motor/std/map>
 #include <memory>
 #include <mutex>
 
@@ -12,13 +13,15 @@ class transcript
 {
   public:
 
-    void_t write( motor::string_in_t line );
-    void_t drain( motor::string_ref_t destination );
+    void_t scope_by_checkout();
+    void_t write( orbit::core::path_in_t path, motor::string_in_t line );
+    void_t drain( orbit::core::path_in_t path, motor::string_ref_t destination );
 
   private:
 
     std::mutex mutex_;
-    motor::string_t pending_;
+    bool_t scoped_ = false;
+    motor::map< orbit::core::path_t, motor::string_t > pending_;
 };
 motor_typedef( transcript );
 
