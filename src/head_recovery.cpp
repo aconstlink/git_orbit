@@ -1,4 +1,5 @@
 #include <head_recovery.h>
+#include <modal.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -139,7 +140,7 @@ orbit::head_recovery::choice orbit::head_recovery::draw(
     auto const size = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowSize( { std::clamp( size.x - 32.f, 180.f, 460.f ), 0 }, ImGuiCond_Always );
     ImGui::SetNextWindowSizeConstraints( { 0, 0 }, { size.x, std::max( 100.f, size.y - 32.f ) } );
-    if( !ImGui::BeginPopupModal( "Detached HEAD", nullptr, ImGuiWindowFlags_AlwaysAutoResize ) )
+    if( !orbit::begin_modal( "Detached HEAD", ImGuiWindowFlags_AlwaysAutoResize ) )
         return orbit::head_recovery::choice::none;
     auto result = orbit::head_recovery::choice::none;
     ImGui::PushTextWrapPos( 0.f );

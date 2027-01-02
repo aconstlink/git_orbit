@@ -1,4 +1,5 @@
 #include <workspace_dialog.h>
+#include <modal.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -295,8 +296,8 @@ orbit::workspace_target_t orbit::workspace_dialog::draw(
     ImGui::SetNextWindowSize(
         { std::min( 675.f, display.x - 24.f ), std::min( 630.f, display.y - 32.f ) } );
     ImGui::SetNextWindowPos( { display.x * .5f, display.y * .5f }, ImGuiCond_Always, { .5f, .5f } );
-    if( !ImGui::BeginPopupModal(
-            "Workspaces", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings ) )
+    if( !orbit::begin_modal(
+            "Workspaces", ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings ) )
         return {};
     poll( catalog );
     bool_t const running = busy() || registering_;

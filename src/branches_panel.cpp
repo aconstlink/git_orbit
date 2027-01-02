@@ -1,4 +1,5 @@
 #include <branches_panel.h>
+#include <modal.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -263,8 +264,8 @@ void_t orbit::branches_panel::confirm( orbit::theme_in_t theme, bool_t const ope
     }
     float_t const width = std::clamp( ImGui::GetIO().DisplaySize.x - 36.f, 180.f, 450.f );
     ImGui::SetNextWindowSize( { width, 0 }, ImGuiCond_Always );
-    if( !ImGui::BeginPopupModal( "Branch action", nullptr,
-            ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar ) )
+    if( !orbit::begin_modal(
+            "Branch action", ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar ) )
         return;
     ImGui::PushFont( theme.fonts.strong(), 19.f );
     ImGui::TextColored( removing ? theme.negative : ImGui::GetStyleColorVec4( ImGuiCol_Text ), "%s",
